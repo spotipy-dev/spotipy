@@ -11,12 +11,64 @@ import errno
 import json
 import logging
 import os
+import stat
+import tempfile
+import time
 
 from redis import RedisError
 
 from spotipy.util import CLIENT_CREDS_ENV_VARS
 
 logger = logging.getLogger(__name__)
+
+_POSIX = os.name == "posix"
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+
+def _safe_fd(fd):
+    """Return False if the open cache file must not be trusted (POSIX only).
+
+    Rejects non-regular files and files owned by another user. A file we own
+    that is group/world-writable (written by old spotipy under umask 002) is
+    fixed to 0600 and accepted, with a warning.
+    """
+    if not _POSIX:
+        return True
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        logger.warning("Token cache is not a regular file; ignoring it.")
+        return False
+    if st.st_uid != os.geteuid():
+        logger.warning("Token cache is owned by another user; ignoring it.")
+        return False
+    if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH | stat.S_IRGRP | stat.S_IROTH):
+        logger.warning("Token cache was readable or writable by others; "
+                       "restricting it to 0600.")
+        os.fchmod(fd, 0o600)
+    return True
+
+
+def _replace_with_retry(src, dst):
+    # Windows refuses os.replace while another process has dst open.
+    for attempt in range(5):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == 4:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
+def _write_in_place(path, data):
+    # Fallback for a single file bind-mounted into a container, where
+    # os.replace fails with EBUSY/EXDEV.
+    fd = os.open(path, os.O_WRONLY | _NOFOLLOW)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        if not _safe_fd(f.fileno()):
+            return
+        f.truncate(0)
+        f.write(data)
 
 
 class CacheHandler():
@@ -73,33 +125,55 @@ class CacheFileHandler(CacheHandler):
             self.cache_path = cache_path
 
     def get_cached_token(self):
-        token_info = None
-
         try:
-            with open(self.cache_path, encoding='utf-8') as f:
-                token_info_string = f.read()
-            token_info = json.loads(token_info_string)
-
+            fd = os.open(self.cache_path, os.O_RDONLY | _NOFOLLOW)
         except OSError as error:
             if error.errno == errno.ENOENT:
                 logger.debug(f"cache does not exist at: {self.cache_path}")
+            elif error.errno == errno.ELOOP:
+                logger.warning(f"Token cache at {self.cache_path} is a symlink; "
+                               f"ignoring it. Pass the real file as cache_path.")
             else:
                 logger.warning(f"Couldn't read cache at: {self.cache_path}")
+            return None
+
+        with os.fdopen(fd, encoding="utf-8") as f:
+            if not _safe_fd(f.fileno()):
+                return None
+            token_info_string = f.read()
+
+        try:
+            return json.loads(token_info_string)
         except json.JSONDecodeError:
             logger.warning(f"Couldn't decode JSON from cache at: {self.cache_path}")
-
-        return token_info
+            return None
 
     def save_token_to_cache(self, token_info):
+        data = json.dumps(token_info, cls=self.encoder_cls)
+        directory = os.path.dirname(os.path.abspath(self.cache_path))
         try:
-            with open(self.cache_path, "w", encoding='utf-8') as f:
-                f.write(json.dumps(token_info, cls=self.encoder_cls))
-            # https://github.com/spotipy-dev/spotipy/security/advisories/GHSA-pwhh-q4h6-w599
-            os.chmod(self.cache_path, 0o600)
+            # mkstemp creates the file 0600 with O_EXCL, whatever the umask.
+            fd, tmp_path = tempfile.mkstemp(
+                dir=directory, prefix=".spotipy-cache-", suffix=".tmp")
         except OSError:
             logger.warning(f"Couldn't write token to cache at: {self.cache_path}")
-        except FileNotFoundError:
-            logger.warning(f"Couldn't set permissions to cache file at: {self.cache_path}")
+            return
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            try:
+                _replace_with_retry(tmp_path, self.cache_path)
+            except OSError as error:
+                if error.errno not in (errno.EBUSY, errno.EXDEV):
+                    raise
+                _write_in_place(self.cache_path, data)
+        except OSError:
+            logger.warning(f"Couldn't write token to cache at: {self.cache_path}")
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
 
 class MemoryCacheHandler(CacheHandler):

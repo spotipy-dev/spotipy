@@ -12,6 +12,8 @@ Add your changes below.
 
 ### Fixed
 
+- Security: the token cache file is now written atomically with 0600 permissions from the start (no window where it is readable by others), and planted symlinks are replaced instead of followed. Cache files that are symlinks, not regular files, or owned by another user are ignored when reading; a cache readable or writable by others is restricted to 0600. See GHSA-8792-vxc9-gpgv.
+
 ### Removed
 
 ## [2.26.0] - 2026-03-03
