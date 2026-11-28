@@ -1197,7 +1197,8 @@ class Spotify:
             Parameters:
                 - playlist_id - the id of the playlist
         """
-        return self._delete("me/library", uris="spotify:playlist:" + self._get_id("playlist", playlist_id))
+        playlist_uri = "spotify:playlist:" + self._get_id("playlist", playlist_id)
+        return self._delete("me/library", uris=playlist_uri)
 
     def playlist_add_items(
         self, playlist_id, items, position=None
