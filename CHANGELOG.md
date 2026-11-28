@@ -12,6 +12,7 @@ Add your changes below.
 
 ### Fixed
 - DEBUG logging no longer includes bearer tokens, the client-secret Basic header, authorization codes, refresh tokens or PKCE verifiers.
+- `artist_albums(country=...)` and `artist_top_tracks(country=...)` now send `market=` to Spotify. Spotify silently ignored `country`, so the filter never applied. **Results change:** `artist_top_tracks()` now really uses its default `US` market, and `artist_albums(country=...)` results are filtered to that market (they no longer contain `available_markets`).
 
 ### Removed
 

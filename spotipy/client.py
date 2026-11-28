@@ -415,7 +415,7 @@ class Spotify:
                 - include_groups - the types of items to return. One or more of 'album', 'single',
                                    'appears_on', 'compilation'. If multiple types are desired,
                                    pass in a comma separated string; e.g., 'album,single'.
-                - country - limit the response to one particular country.
+                - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
                 - limit  - the number of albums to return
                 - offset - the index of the first album to return
         """
@@ -430,10 +430,11 @@ class Spotify:
             include_groups = include_groups or album_type
 
         trid = self._get_id("artist", artist_id)
+        # Spotify only knows `market`; `country` was silently ignored.
         return self._get(
             "artists/" + trid + "/albums",
             include_groups=include_groups,
-            country=country,
+            market=country,
             limit=limit,
             offset=offset,
         )
@@ -444,7 +445,7 @@ class Spotify:
 
             Parameters:
                 - artist_id - the artist ID, URI or URL
-                - country - limit the response to one particular country.
+                - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
         """
 
         warnings.warn(
@@ -453,7 +454,7 @@ class Spotify:
             DeprecationWarning,
         )
         trid = self._get_id("artist", artist_id)
-        return self._get("artists/" + trid + "/top-tracks", country=country)
+        return self._get("artists/" + trid + "/top-tracks", market=country)
 
     def artist_related_artists(self, artist_id):
         """ Get Spotify catalog information about artists similar to an
