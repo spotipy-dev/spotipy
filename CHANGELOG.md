@@ -16,6 +16,7 @@ Add your changes below.
 - DEBUG logging no longer includes bearer tokens, the client-secret Basic header, authorization codes, refresh tokens or PKCE verifiers.
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.
 - `artist_albums(country=...)` and `artist_top_tracks(country=...)` now send `market=` to Spotify. Spotify silently ignored `country`, so the filter never applied. **Results change:** `artist_top_tracks()` now really uses its default `US` market, and `artist_albums(country=...)` results are filtered to that market (they no longer contain `available_markets`).
+- Token requests (client credentials, authorization code and PKCE) no longer force `verify=True`, so a custom `requests_session.verify` (e.g. a corporate CA bundle) is respected (#1222).
 
 ### Removed
 
