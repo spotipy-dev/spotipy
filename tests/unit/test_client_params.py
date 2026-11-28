@@ -54,3 +54,27 @@ class PlaylistIsFollowingTest(unittest.TestCase):
         self.assertTrue(any(issubclass(w.category, DeprecationWarning) and
                             "current_user_saved_items" in str(w.message)
                             for w in caught))
+
+
+class LibraryEndpointsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.sp = Spotify(auth="TOKEN")
+        patcher = mock.patch.object(Spotify, "_internal_call", return_value={})
+        self.call = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_unfollow_playlist_uses_me_library(self):
+        self.sp.current_user_unfollow_playlist("37i9dQZF1DXcBWIGoYBM5M")
+        method, url, _, params = self.call.call_args[0]
+        self.assertEqual((method, url), ("DELETE", "me/library"))
+        self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
+
+    def test_saved_episodes_contains_uses_me_library_contains(self):
+        self.sp.current_user_saved_episodes_contains(
+            ["512ojhOuo1ktJprKbVcKyQ", "spotify:episode:4rOoJ6Egrf8K2IrywzwOMk"])
+        method, url, _, params = self.call.call_args[0]
+        self.assertEqual((method, url), ("GET", "me/library/contains"))
+        self.assertEqual(params["uris"],
+                         "spotify:episode:512ojhOuo1ktJprKbVcKyQ,"
+                         "spotify:episode:4rOoJ6Egrf8K2IrywzwOMk")
