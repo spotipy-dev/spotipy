@@ -11,6 +11,8 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- `python_requires` now accepts Python 3.8.0 (`>=3.8` instead of `>3.8`).
+- `artist_albums()` default `limit` is now 10, Spotify's maximum since February 2026 (#1236, already merged as #1232).
 - `SpotifyOauthError` no longer crashes when given extra keyword arguments, and `SpotifyStateError` no longer crashes when a state is missing and now sets `error`/`error_description`.
 - `playlist_is_following()` no longer raises `TypeError` on every call (#1211).
 - DEBUG logging no longer includes bearer tokens, the client-secret Basic header, authorization codes, refresh tokens or PKCE verifiers.

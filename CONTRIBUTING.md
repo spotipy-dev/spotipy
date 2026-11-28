@@ -37,16 +37,16 @@ To give you a flavour of what we mean, here are some examples of what PRs go whe
 - new endpoints (until we release v3)
 - basic functionality
 
-Just choose v3 if you are unsure which branch to work on.
-
 ### Create virtual environment, install dependencies, run tests
 
 ```bash
-$ virtualenv --python=python3 env
-$ source env/bin/activate
-(env) $ pip install -e . 
-(env) $ python -m unittest discover -v tests
+$ python3 -m venv .venv
+$ source .venv/bin/activate
+(.venv) $ pip install -e ".[test]"
+(.venv) $ python -m unittest discover -v tests/unit
 ```
+
+Work on `master`. A v3 roadmap is coming; until it is announced, please don't open PRs against the old `v3` branch.
 
 ### Lint
 
