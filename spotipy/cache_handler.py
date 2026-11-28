@@ -69,24 +69,24 @@ def _safe_read_fd(fd, path):
     return True
 
 
-def _safe_write_fd(fd, path):
-    """Return False if the open cache file must not be written (POSIX only).
+def _write_refusal(fd):
+    """Return why the open cache file must not be written, or None (POSIX only).
 
     Strict: only a regular file owned by us is written through.
     """
     if not _POSIX:
-        return True
+        return None
     st = os.fstat(fd)
     if not stat.S_ISREG(st.st_mode):
-        logger.warning(f"Token cache {path} is not a regular file; not writing "
-                       f"to it. Point cache_path at a regular file.")
-        return False
+        return "cache is not a regular file"
     if st.st_uid != os.geteuid():
-        logger.warning(f"Token cache {path} is owned by another user; not writing "
-                       f"to it. Make the cache owned by the user running spotipy.")
-        return False
-    _restrict_to_owner(fd, path)
-    return True
+        return "cache is owned by another user"
+    _restrict_to_owner(fd, "")
+    return None
+
+
+class _WriteRefused(Exception):
+    """The in-place write was refused for a security reason (not an I/O error)."""
 
 
 def _replace_with_retry(src, dst):
@@ -104,10 +104,16 @@ def _replace_with_retry(src, dst):
 def _write_in_place(path, data):
     # Fallback for a single file bind-mounted into a container, where
     # os.replace fails with EBUSY/EXDEV.
-    fd = os.open(path, os.O_WRONLY | _NOFOLLOW | _NONBLOCK)
+    try:
+        fd = os.open(path, os.O_WRONLY | _NOFOLLOW | _NONBLOCK)
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.EMLINK):
+            raise _WriteRefused("cache is a symlink")
+        raise
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        if not _safe_write_fd(f.fileno(), path):
-            return
+        reason = _write_refusal(f.fileno())
+        if reason:
+            raise _WriteRefused(reason)
         f.truncate(0)
         f.write(data)
         f.flush()
@@ -130,6 +136,14 @@ class CacheHandler():
         """
         # return token_info
         raise NotImplementedError()
+
+    def _warn_write_refused(self, refused):
+        # Once per handler, so a read-only mount doesn't warn on every refresh.
+        if getattr(self, "_write_refused_warned", False):
+            return
+        self._write_refused_warned = True
+        logger.warning(f"Not updating token cache {self.cache_path}: {refused}. "
+                       f"Pass the real file you own as cache_path.")
 
     def save_token_to_cache(self, token_info):
         """
@@ -210,6 +224,9 @@ class CacheFileHandler(CacheHandler):
                 try:
                     _write_in_place(self.cache_path, data)
                     return
+                except _WriteRefused as refused:
+                    self._warn_write_refused(refused)
+                    return
                 except OSError:
                     pass
             logger.warning(f"Couldn't write token to cache at: {self.cache_path}")
@@ -225,6 +242,8 @@ class CacheFileHandler(CacheHandler):
                 if error.errno not in (errno.EBUSY, errno.EXDEV):
                     raise
                 _write_in_place(self.cache_path, data)
+        except _WriteRefused as refused:
+            self._warn_write_refused(refused)
         except OSError:
             logger.warning(f"Couldn't write token to cache at: {self.cache_path}")
         finally:

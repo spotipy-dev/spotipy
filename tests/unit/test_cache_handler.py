@@ -120,9 +120,49 @@ class CacheFileHandlerTest(unittest.TestCase):
         busy = OSError(errno.EBUSY, "Device or resource busy")
         with mock.patch("spotipy.cache_handler.os.replace", side_effect=busy), \
                 mock.patch("spotipy.cache_handler.os.fstat", return_value=fake_stat):
-            CacheFileHandler(cache_path=self.path).save_token_to_cache(TOKEN)
+            with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
+                CacheFileHandler(cache_path=self.path).save_token_to_cache(TOKEN)
         with open(self.path) as f:
             self.assertEqual(f.read(), "original")
+        self.assertIn("owned by another user", logs.output[0])
+        self.assertIn(self.path, logs.output[0])
+
+    def _planted_symlink(self):
+        target = os.path.join(self.dir.name, "victim.txt")
+        with open(target, "w") as f:
+            f.write("original")
+        os.symlink(target, self.path)
+        return target
+
+    @unittest.skipUnless(POSIX, "symlinks need POSIX in CI")
+    def test_ebusy_fallback_never_writes_through_symlink(self):
+        target = self._planted_symlink()
+        busy = OSError(errno.EBUSY, "Device or resource busy")
+        handler = CacheFileHandler(cache_path=self.path)
+        with mock.patch("spotipy.cache_handler.os.replace", side_effect=busy):
+            with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
+                handler.save_token_to_cache(TOKEN)
+                handler.save_token_to_cache(TOKEN)
+        with open(target) as f:
+            self.assertEqual(f.read(), "original")
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("symlink", logs.output[0])
+        self.assertIn(self.path, logs.output[0])
+        self.assertIn("cache_path", logs.output[0])
+        self.assertNotIn("Couldn't write", logs.output[0])
+
+    @unittest.skipUnless(POSIX, "symlinks need POSIX in CI")
+    def test_eacces_fallback_never_writes_through_symlink(self):
+        target = self._planted_symlink()
+        denied = OSError(errno.EACCES, "Permission denied")
+        with mock.patch("spotipy.cache_handler.tempfile.mkstemp", side_effect=denied):
+            with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
+                CacheFileHandler(cache_path=self.path).save_token_to_cache(TOKEN)
+        with open(target) as f:
+            self.assertEqual(f.read(), "original")
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("symlink", logs.output[0])
+        self.assertNotIn("Couldn't write", logs.output[0])
 
     @unittest.skipUnless(POSIX, "file modes are POSIX-only")
     def test_group_writable_cache_is_fixed_and_used(self):
