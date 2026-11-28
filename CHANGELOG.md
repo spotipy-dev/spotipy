@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 Add your changes below.
 
+### Behaviour changes
+
+- `artist_top_tracks()` now really sends its default `market=US`, so results may differ.
+- `artist_albums(country=...)` results are now filtered to that market and no longer include `available_markets`.
+
 ### Added
 
 ### Fixed
@@ -15,7 +20,7 @@ Add your changes below.
 - `SpotifyOauthError` no longer crashes when given extra keyword arguments, and `SpotifyStateError` no longer crashes when a state is missing and now sets `error`/`error_description`.
 - `SpotifyStateError` and `SpotifyOauthError` messages are now just the message: `str(e)` and `e.args` no longer include the error/description tuple.
 - `playlist_is_following()` no longer raises `TypeError` on every call (#1211).
-- `artist_albums(country=...)` and `artist_top_tracks(country=...)` now send `market=` to Spotify. Spotify silently ignored `country`, so the filter never applied. **Results change:** `artist_top_tracks()` now really uses its default `US` market, and `artist_albums(country=...)` results are filtered to that market (they no longer contain `available_markets`).
+- `artist_albums(country=...)` and `artist_top_tracks(country=...)` now send `market=` to Spotify. Spotify silently ignored `country`, so the filter never applied.
 - Token requests (client credentials, authorization code and PKCE) no longer force `verify=True`, so a custom `requests_session.verify` (e.g. a corporate CA bundle) is respected (#1222).
 - `artist_albums()` default `limit` is now 10, Spotify's maximum since February 2026 (#1232).
 - `python_requires` now accepts Python 3.8.0 (`>=3.8` instead of `>3.8`).
