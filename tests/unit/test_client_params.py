@@ -3,6 +3,7 @@ import unittest.mock as mock
 import warnings
 
 from spotipy import Spotify
+from spotipy.exceptions import SpotifyException
 
 ARTIST = "0OdUWJ0sBjDrqHygGUXeCF"
 
@@ -68,6 +69,22 @@ class LibraryEndpointsTest(unittest.TestCase):
         self.sp.current_user_unfollow_playlist("37i9dQZF1DXcBWIGoYBM5M")
         method, url, _, params = self.call.call_args[0]
         self.assertEqual((method, url), ("DELETE", "me/library"))
+        self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
+
+    def test_unfollow_playlist_rejects_non_playlist_uri(self):
+        with self.assertRaises(SpotifyException):
+            self.sp.current_user_unfollow_playlist("spotify:track:4u7EnebtmKWzUH433cf5Qv")
+        self.call.assert_not_called()
+
+    def test_unfollow_playlist_accepts_url(self):
+        self.sp.current_user_unfollow_playlist(
+            "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
+        params = self.call.call_args[0][3]
+        self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
+
+    def test_unfollow_playlist_accepts_uri(self):
+        self.sp.current_user_unfollow_playlist("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
+        params = self.call.call_args[0][3]
         self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
 
     def test_saved_episodes_contains_uses_me_library_contains(self):
