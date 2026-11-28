@@ -56,3 +56,4 @@ Thumbs.db
 
 # Local scratch
 archive/
+*.tmp
