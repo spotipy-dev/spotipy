@@ -52,24 +52,77 @@ class CacheFileHandlerTest(unittest.TestCase):
         self.assertFalse(os.path.islink(self.path))
 
     @unittest.skipUnless(POSIX, "symlinks need POSIX in CI")
-    def test_read_ignores_symlinked_cache(self):
-        target = os.path.join(self.dir.name, "planted.json")
+    def test_read_follows_symlinked_cache_with_one_warning(self):
+        target = os.path.join(self.dir.name, "real.json")
         with open(target, "w") as f:
             json.dump(TOKEN, f)
         os.chmod(target, 0o600)
         os.symlink(target, self.path)
+        handler = CacheFileHandler(cache_path=self.path)
+        with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
+            self.assertEqual(handler.get_cached_token(), TOKEN)
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn(self.path, logs.output[0])
+        self.assertIn("symlink", logs.output[0])
+        self.assertIn("3.0", logs.output[0])
+        self.assertIn("cache_path", logs.output[0])
+
+    @unittest.skipUnless(POSIX, "symlinks need POSIX in CI")
+    def test_save_after_reading_symlink_leaves_target_untouched(self):
+        target = os.path.join(self.dir.name, "real.json")
+        with open(target, "w") as f:
+            json.dump(TOKEN, f)
+        os.chmod(target, 0o600)
+        os.symlink(target, self.path)
+        handler = CacheFileHandler(cache_path=self.path)
         with self.assertLogs("spotipy.cache_handler", level="WARNING"):
-            self.assertIsNone(CacheFileHandler(cache_path=self.path).get_cached_token())
+            handler.get_cached_token()
+        handler.save_token_to_cache({"access_token": "NEW"})
+        with open(target) as f:
+            self.assertEqual(json.load(f), TOKEN)
+        self.assertFalse(os.path.islink(self.path))
+        self.assertEqual(handler.get_cached_token(), {"access_token": "NEW"})
 
     @unittest.skipUnless(POSIX, "ownership is POSIX-only")
-    def test_read_ignores_file_owned_by_someone_else(self):
+    def test_read_uses_foreign_owned_file_with_warning(self):
         with open(self.path, "w") as f:
             json.dump(TOKEN, f)
         fake_stat = os.stat_result((stat.S_IFREG | 0o600, 0, 0, 1,
                                     os.geteuid() + 1, 0, 10, 0, 0, 0))
         with mock.patch("spotipy.cache_handler.os.fstat", return_value=fake_stat):
-            with self.assertLogs("spotipy.cache_handler", level="WARNING"):
+            with mock.patch("spotipy.cache_handler.os.fchmod") as fchmod:
+                with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
+                    token = CacheFileHandler(cache_path=self.path).get_cached_token()
+        self.assertEqual(token, TOKEN)
+        fchmod.assert_not_called()
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn(self.path, logs.output[0])
+        self.assertIn("3.0", logs.output[0])
+
+    @unittest.skipUnless(POSIX, "ownership is POSIX-only")
+    def test_read_refuses_foreign_owned_group_writable_file(self):
+        with open(self.path, "w") as f:
+            json.dump(TOKEN, f)
+        fake_stat = os.stat_result((stat.S_IFREG | 0o664, 0, 0, 1,
+                                    os.geteuid() + 1, 0, 10, 0, 0, 0))
+        with mock.patch("spotipy.cache_handler.os.fstat", return_value=fake_stat):
+            with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
                 self.assertIsNone(CacheFileHandler(cache_path=self.path).get_cached_token())
+        self.assertIn(self.path, logs.output[0])
+        self.assertIn("owned by the user running spotipy", logs.output[0])
+
+    @unittest.skipUnless(POSIX, "ownership is POSIX-only")
+    def test_in_place_write_refuses_foreign_owned_file(self):
+        with open(self.path, "w") as f:
+            f.write("original")
+        fake_stat = os.stat_result((stat.S_IFREG | 0o600, 0, 0, 1,
+                                    os.geteuid() + 1, 0, 10, 0, 0, 0))
+        busy = OSError(errno.EBUSY, "Device or resource busy")
+        with mock.patch("spotipy.cache_handler.os.replace", side_effect=busy), \
+                mock.patch("spotipy.cache_handler.os.fstat", return_value=fake_stat):
+            CacheFileHandler(cache_path=self.path).save_token_to_cache(TOKEN)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "original")
 
     @unittest.skipUnless(POSIX, "file modes are POSIX-only")
     def test_group_writable_cache_is_fixed_and_used(self):

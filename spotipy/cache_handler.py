@@ -23,33 +23,69 @@ logger = logging.getLogger(__name__)
 
 _POSIX = os.name == "posix"
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
-# Never block opening a FIFO planted at the cache path; _safe_fd rejects it.
+# Never block opening a FIFO planted at the cache path; the fd checks reject it.
 _NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 
 
-def _safe_fd(fd):
-    """Return False if the open cache file must not be trusted (POSIX only).
+def _restrict_to_owner(fd, path):
+    """Fix a cache file we own that others can read or write to 0600."""
+    st = os.fstat(fd)
+    if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH | stat.S_IRGRP | stat.S_IROTH):
+        logger.warning(f"Token cache {path} was readable or writable by others; "
+                       f"restricting it to 0600.")
+        try:
+            os.fchmod(fd, 0o600)
+        except OSError:
+            logger.warning(f"Couldn't restrict token cache {path} to 0600; "
+                           f"run chmod 600 on it.")
 
-    Rejects non-regular files and files owned by another user. A file we own
-    that is group/world-writable (written by old spotipy under umask 002) is
-    fixed to 0600 and accepted, with a warning.
+
+def _safe_read_fd(fd, path):
+    """Return False if the open cache file must not be read (POSIX only).
+
+    Rejects non-regular files and foreign-owned files that others can write.
+    A foreign-owned file that is not writable by others is still used, with a
+    warning (refused from spotipy 3.0). A file we own that is readable or
+    writable by others (old spotipy under umask 002) is fixed to 0600.
     """
     if not _POSIX:
         return True
     st = os.fstat(fd)
     if not stat.S_ISREG(st.st_mode):
-        logger.warning("Token cache is not a regular file; ignoring it.")
+        logger.warning(f"Token cache {path} is not a regular file; ignoring it. "
+                       f"Point cache_path at a regular file.")
         return False
     if st.st_uid != os.geteuid():
-        logger.warning("Token cache is owned by another user; ignoring it.")
+        if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            logger.warning(f"Token cache {path} is owned by another user and "
+                           f"writable by others; ignoring it. Make the cache "
+                           f"owned by the user running spotipy.")
+            return False
+        logger.warning(f"Token cache {path} is owned by another user; this will "
+                       f"be refused in spotipy 3.0. Make the cache owned by the "
+                       f"user running spotipy, or set cache_path to a file it owns.")
+        return True
+    _restrict_to_owner(fd, path)
+    return True
+
+
+def _safe_write_fd(fd, path):
+    """Return False if the open cache file must not be written (POSIX only).
+
+    Strict: only a regular file owned by us is written through.
+    """
+    if not _POSIX:
+        return True
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        logger.warning(f"Token cache {path} is not a regular file; not writing "
+                       f"to it. Point cache_path at a regular file.")
         return False
-    if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH | stat.S_IRGRP | stat.S_IROTH):
-        logger.warning("Token cache was readable or writable by others; "
-                       "restricting it to 0600.")
-        try:
-            os.fchmod(fd, 0o600)
-        except OSError:
-            logger.warning("Couldn't restrict token cache permissions to 0600.")
+    if st.st_uid != os.geteuid():
+        logger.warning(f"Token cache {path} is owned by another user; not writing "
+                       f"to it. Make the cache owned by the user running spotipy.")
+        return False
+    _restrict_to_owner(fd, path)
     return True
 
 
@@ -70,7 +106,7 @@ def _write_in_place(path, data):
     # os.replace fails with EBUSY/EXDEV.
     fd = os.open(path, os.O_WRONLY | _NOFOLLOW | _NONBLOCK)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        if not _safe_fd(f.fileno()):
+        if not _safe_write_fd(f.fileno(), path):
             return
         f.truncate(0)
         f.write(data)
@@ -132,20 +168,24 @@ class CacheFileHandler(CacheHandler):
             self.cache_path = cache_path
 
     def get_cached_token(self):
+        if os.path.islink(self.cache_path):
+            logger.warning(f"Token cache {self.cache_path} is a symlink; this will "
+                           f"be refused in spotipy 3.0. Pass the real file as "
+                           f"cache_path.")
         try:
-            fd = os.open(self.cache_path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK)
+            fd = os.open(self.cache_path, os.O_RDONLY | _NONBLOCK)
         except OSError as error:
             if error.errno == errno.ENOENT:
                 logger.debug(f"cache does not exist at: {self.cache_path}")
             elif error.errno in (errno.ELOOP, errno.EMLINK):
-                logger.warning(f"Token cache at {self.cache_path} is a symlink; "
-                               f"ignoring it. Pass the real file as cache_path.")
+                logger.warning(f"Couldn't open token cache at {self.cache_path} "
+                               f"(too many symlinks); pass the real file as cache_path.")
             else:
                 logger.warning(f"Couldn't read cache at: {self.cache_path}")
             return None
 
         with os.fdopen(fd, encoding="utf-8") as f:
-            if not _safe_fd(f.fileno()):
+            if not _safe_read_fd(f.fileno(), self.cache_path):
                 return None
             token_info_string = f.read()
 
