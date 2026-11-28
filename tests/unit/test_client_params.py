@@ -39,3 +39,18 @@ class WireParamsTest(unittest.TestCase):
             warnings.simplefilter("ignore", DeprecationWarning)
             self.sp.artist_top_tracks(ARTIST, country="JP")
         self.assertEqual(self.params().get("market"), "JP")
+
+
+class PlaylistIsFollowingTest(unittest.TestCase):
+
+    def test_does_not_crash_and_warns_with_replacement(self):
+        sp = Spotify(auth="TOKEN")
+        with mock.patch.object(Spotify, "_internal_call", return_value=[True]) as call:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                result = sp.playlist_is_following("37i9dQZF1DXcBWIGoYBM5M", ["user1"])
+        self.assertEqual(result, [True])
+        self.assertIn("followers/contains?ids=user1", call.call_args[0][1])
+        self.assertTrue(any(issubclass(w.category, DeprecationWarning) and
+                            "current_user_saved_items" in str(w.message)
+                            for w in caught))

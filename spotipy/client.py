@@ -1340,9 +1340,11 @@ class Spotify:
         """
         warnings.warn(
             "You're using `playlist_is_following(..., user_ids=...)`, "
-            "which is marked as deprecated by Spotify. Use ",
-            "current_user_follow_playlist(...) instead.",
+            "which is marked as deprecated by Spotify. To check whether the "
+            "current user follows a playlist, use "
+            "`current_user_saved_items(['spotify:playlist:<id>'])` instead.",
             DeprecationWarning,
+            stacklevel=2,
         )
 
         endpoint = f"playlists/{playlist_id}/followers/contains?ids={','.join(user_ids)}"
