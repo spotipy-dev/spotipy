@@ -55,12 +55,17 @@ jobs:
           python-version: "3.12"
       - name: Install and import
         run: |
+          pip install requests urllib3 redis
+          ok=0
           for _ in 1 2 3 4 5 6; do
-            pip install --index-url https://test.pypi.org/simple/ \
-              --extra-index-url https://pypi.org/simple/ \
-              "spotipy==${GITHUB_REF_NAME}" && break
+            if pip install --no-deps --index-url https://test.pypi.org/simple/ \
+                "spotipy==${GITHUB_REF_NAME}"; then
+              ok=1
+              break
+            fi
             sleep 20
           done
+          test "$ok" = 1
           python -c "import spotipy; print('ok', spotipy.Spotify)"
 
   publish-pypi:
