@@ -12,7 +12,7 @@ Add your changes below.
 
 ### Fixed
 
-- Security: the token cache file is now written atomically with 0600 permissions from the start (no window where it is readable by others), and planted symlinks are replaced instead of followed. Cache files that are symlinks, not regular files, or owned by another user are ignored when reading; a cache readable or writable by others is restricted to 0600. See GHSA-8792-vxc9-gpgv.
+- Security: the token cache file is now written atomically with 0600 permissions from the start (no window where it is readable by others), and planted symlinks are replaced instead of followed. Cache files that are symlinks, not regular files, or owned by another user are ignored when reading; a cache readable or writable by others is restricted to 0600. See GHSA-8792-vxc9-gpgv. If you deliberately symlinked your cache file, pass the real path as `cache_path`. The cache file must be owned by the user running spotipy (running with `sudo` or as root in Docker against a user's cache file is now refused; fix the ownership or point `cache_path` at a root-owned file).
 
 ### Removed
 

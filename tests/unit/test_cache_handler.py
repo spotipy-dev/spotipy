@@ -124,6 +124,21 @@ class CacheFileHandlerTest(unittest.TestCase):
         self.assertEqual(handler.get_cached_token(), TOKEN)
         self.assertEqual(os.listdir(self.dir.name), [".cache"])
 
+    def test_unwritable_directory_updates_existing_file_in_place(self):
+        handler = CacheFileHandler(cache_path=self.path)
+        handler.save_token_to_cache({"access_token": "OLD"})
+        denied = OSError(errno.EACCES, "denied")
+        with mock.patch("spotipy.cache_handler.tempfile.mkstemp", side_effect=denied):
+            handler.save_token_to_cache(TOKEN)
+        self.assertEqual(handler.get_cached_token(), TOKEN)
+
+    def test_unwritable_directory_without_file_warns(self):
+        denied = OSError(errno.EACCES, "denied")
+        with mock.patch("spotipy.cache_handler.tempfile.mkstemp", side_effect=denied):
+            with self.assertLogs("spotipy.cache_handler", level="WARNING"):
+                CacheFileHandler(cache_path=self.path).save_token_to_cache(TOKEN)
+        self.assertFalse(os.path.exists(self.path))
+
     def test_missing_directory_warns_and_does_not_raise(self):
         path = os.path.join(self.dir.name, "missing", ".cache")
         with self.assertLogs("spotipy.cache_handler", level="WARNING"):

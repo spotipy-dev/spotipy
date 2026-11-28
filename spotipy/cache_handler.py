@@ -162,7 +162,16 @@ class CacheFileHandler(CacheHandler):
             # mkstemp creates the file 0600 with O_EXCL, whatever the umask.
             fd, tmp_path = tempfile.mkstemp(
                 dir=directory, prefix=".spotipy-cache-", suffix=".tmp")
-        except OSError:
+        except OSError as error:
+            if error.errno in (errno.EACCES, errno.EPERM, errno.EROFS) \
+                    and os.path.exists(self.cache_path):
+                # Writable file in a non-writable directory (k8s subPath,
+                # root-owned app dir): update it in place.
+                try:
+                    _write_in_place(self.cache_path, data)
+                    return
+                except OSError:
+                    pass
             logger.warning(f"Couldn't write token to cache at: {self.cache_path}")
             return
         try:
