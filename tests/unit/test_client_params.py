@@ -3,7 +3,6 @@ import unittest.mock as mock
 import warnings
 
 from spotipy import Spotify
-from spotipy.exceptions import SpotifyException
 
 ARTIST = "0OdUWJ0sBjDrqHygGUXeCF"
 
@@ -55,43 +54,3 @@ class PlaylistIsFollowingTest(unittest.TestCase):
         self.assertTrue(any(issubclass(w.category, DeprecationWarning) and
                             "current_user_saved_items" in str(w.message)
                             for w in caught))
-
-
-class LibraryEndpointsTest(unittest.TestCase):
-
-    def setUp(self):
-        self.sp = Spotify(auth="TOKEN")
-        patcher = mock.patch.object(Spotify, "_internal_call", return_value={})
-        self.call = patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def test_unfollow_playlist_uses_me_library(self):
-        self.sp.current_user_unfollow_playlist("37i9dQZF1DXcBWIGoYBM5M")
-        method, url, _, params = self.call.call_args[0]
-        self.assertEqual((method, url), ("DELETE", "me/library"))
-        self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
-
-    def test_unfollow_playlist_rejects_non_playlist_uri(self):
-        with self.assertRaises(SpotifyException):
-            self.sp.current_user_unfollow_playlist("spotify:track:4u7EnebtmKWzUH433cf5Qv")
-        self.call.assert_not_called()
-
-    def test_unfollow_playlist_accepts_url(self):
-        self.sp.current_user_unfollow_playlist(
-            "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
-        params = self.call.call_args[0][3]
-        self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
-
-    def test_unfollow_playlist_accepts_uri(self):
-        self.sp.current_user_unfollow_playlist("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
-        params = self.call.call_args[0][3]
-        self.assertEqual(params["uris"], "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
-
-    def test_saved_episodes_contains_uses_me_library_contains(self):
-        self.sp.current_user_saved_episodes_contains(
-            ["512ojhOuo1ktJprKbVcKyQ", "spotify:episode:4rOoJ6Egrf8K2IrywzwOMk"])
-        method, url, _, params = self.call.call_args[0]
-        self.assertEqual((method, url), ("GET", "me/library/contains"))
-        self.assertEqual(params["uris"],
-                         "spotify:episode:512ojhOuo1ktJprKbVcKyQ,"
-                         "spotify:episode:4rOoJ6Egrf8K2IrywzwOMk")

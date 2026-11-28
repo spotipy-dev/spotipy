@@ -1197,8 +1197,9 @@ class Spotify:
             Parameters:
                 - playlist_id - the id of the playlist
         """
-        playlist_uri = "spotify:playlist:" + self._get_id("playlist", playlist_id)
-        return self._delete("me/library", uris=playlist_uri)
+        return self._delete(
+            f"playlists/{self._get_id('playlist', playlist_id)}/followers"
+        )
 
     def playlist_add_items(
         self, playlist_id, items, position=None
@@ -1520,8 +1521,10 @@ class Spotify:
             Parameters:
                 - episodes - a list of episode URIs, URLs or IDs
         """
-        elist = [self._get_uri("episode", e) for e in episodes or []]
-        return self._get("me/library/contains", uris=",".join(elist))
+        elist = []
+        if episodes is not None:
+            elist = [self._get_id("episode", e) for e in episodes]
+        return self._get("me/episodes/contains?ids=" + ",".join(elist))
 
     def current_user_saved_shows(self, limit=20, offset=0, market=None):
         """ Gets a list of the shows saved in the current authorized user's
