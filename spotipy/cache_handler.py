@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 _POSIX = os.name == "posix"
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+# Never block opening a FIFO planted at the cache path; _safe_fd rejects it.
+_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 
 
 def _safe_fd(fd):
@@ -44,7 +46,10 @@ def _safe_fd(fd):
     if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH | stat.S_IRGRP | stat.S_IROTH):
         logger.warning("Token cache was readable or writable by others; "
                        "restricting it to 0600.")
-        os.fchmod(fd, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+        except OSError:
+            logger.warning("Couldn't restrict token cache permissions to 0600.")
     return True
 
 
@@ -63,12 +68,14 @@ def _replace_with_retry(src, dst):
 def _write_in_place(path, data):
     # Fallback for a single file bind-mounted into a container, where
     # os.replace fails with EBUSY/EXDEV.
-    fd = os.open(path, os.O_WRONLY | _NOFOLLOW)
+    fd = os.open(path, os.O_WRONLY | _NOFOLLOW | _NONBLOCK)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         if not _safe_fd(f.fileno()):
             return
         f.truncate(0)
         f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 class CacheHandler():
@@ -126,11 +133,11 @@ class CacheFileHandler(CacheHandler):
 
     def get_cached_token(self):
         try:
-            fd = os.open(self.cache_path, os.O_RDONLY | _NOFOLLOW)
+            fd = os.open(self.cache_path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK)
         except OSError as error:
             if error.errno == errno.ENOENT:
                 logger.debug(f"cache does not exist at: {self.cache_path}")
-            elif error.errno == errno.ELOOP:
+            elif error.errno in (errno.ELOOP, errno.EMLINK):
                 logger.warning(f"Token cache at {self.cache_path} is a symlink; "
                                f"ignoring it. Pass the real file as cache_path.")
             else:

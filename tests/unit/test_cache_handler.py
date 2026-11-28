@@ -1,6 +1,7 @@
 import errno
 import json
 import os
+import signal
 import stat
 import tempfile
 import unittest
@@ -78,6 +79,41 @@ class CacheFileHandlerTest(unittest.TestCase):
         with self.assertLogs("spotipy.cache_handler", level="WARNING"):
             self.assertEqual(CacheFileHandler(cache_path=self.path).get_cached_token(), TOKEN)
         self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o600)
+
+    @unittest.skipUnless(POSIX, "file modes are POSIX-only")
+    def test_chmod_refused_still_returns_token_with_warning(self):
+        with open(self.path, "w") as f:
+            json.dump(TOKEN, f)
+        os.chmod(self.path, 0o664)
+        refused = OSError(errno.EPERM, "Operation not permitted")
+        with mock.patch("spotipy.cache_handler.os.fchmod", side_effect=refused):
+            with self.assertLogs("spotipy.cache_handler", level="WARNING"):
+                self.assertEqual(
+                    CacheFileHandler(cache_path=self.path).get_cached_token(), TOKEN)
+
+    @unittest.skipUnless(POSIX, "FIFOs are POSIX-only")
+    def test_read_ignores_fifo_without_hanging(self):
+        os.mkfifo(self.path)
+        self._alarm()
+        with self.assertLogs("spotipy.cache_handler", level="WARNING"):
+            self.assertIsNone(CacheFileHandler(cache_path=self.path).get_cached_token())
+
+    @unittest.skipUnless(POSIX, "FIFOs are POSIX-only")
+    def test_in_place_write_to_fifo_does_not_hang_or_raise(self):
+        os.mkfifo(self.path)
+        self._alarm()
+        busy = OSError(errno.EBUSY, "Device or resource busy")
+        with mock.patch("spotipy.cache_handler.os.replace", side_effect=busy):
+            with self.assertLogs("spotipy.cache_handler", level="WARNING"):
+                CacheFileHandler(cache_path=self.path).save_token_to_cache(TOKEN)
+
+    def _alarm(self):
+        def boom(*_):
+            raise AssertionError("blocked on FIFO")
+        old = signal.signal(signal.SIGALRM, boom)
+        signal.alarm(5)
+        self.addCleanup(signal.signal, signal.SIGALRM, old)
+        self.addCleanup(signal.alarm, 0)
 
     def test_bind_mounted_file_written_in_place(self):
         handler = CacheFileHandler(cache_path=self.path)
