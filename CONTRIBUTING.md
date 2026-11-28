@@ -20,22 +20,7 @@ $env:SPOTIPY_REDIRECT_URI="http://127.0.0.1:8080"
 
 ### Branch Overview
 
-After restarting development on version 3, we decided to restrict commits to certain branches in order to push the development forward.
-To give you a flavour of what we mean, here are some examples of what PRs go where:
-
-**v3**:
-
-- any kind of refactoring
-- better documentation
-- enhancements
-- code styles
-
-**master (v2)**:
-
-- bug fixes
-- deprecations
-- new endpoints (until we release v3)
-- basic functionality
+All work goes to `master`. The v3 roadmap will be linked here when it is announced.
 
 ### Create virtual environment, install dependencies, run tests
 
@@ -45,8 +30,6 @@ $ source .venv/bin/activate
 (.venv) $ pip install -e ".[test]"
 (.venv) $ python -m unittest discover -v tests/unit
 ```
-
-Work on `master`. A v3 roadmap is coming; until it is announced, please don't open PRs against the old `v3` branch.
 
 ### Lint
 
