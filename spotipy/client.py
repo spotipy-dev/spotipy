@@ -10,6 +10,7 @@ from collections import defaultdict
 
 import requests
 
+from spotipy._redact import redact
 from spotipy.exceptions import SpotifyException
 from spotipy.util import REQUESTS_SESSION, Retry
 
@@ -260,7 +261,8 @@ class Spotify:
             headers["Accept-Language"] = self.language
 
         logger.debug(f"Sending {method} to {url} with Params: "
-                     f"{args.get('params')} Headers: {headers} and Body: {args.get('data')!r}")
+                     f"{args.get('params')} Headers: {redact(headers)} "
+                     f"and Body: {args.get('data')!r}")
 
         try:
             response = self._session.request(

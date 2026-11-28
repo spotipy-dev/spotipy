@@ -11,6 +11,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- DEBUG logging no longer includes bearer tokens, the client-secret Basic header, authorization codes, refresh tokens or PKCE verifiers.
 
 ### Removed
 
