@@ -21,7 +21,10 @@ class V3NoticeTest(unittest.TestCase):
                 Spotify(auth="T")
         notices = [r for r in logs.output if "spotipy 3.0 is coming" in r]
         self.assertEqual(len(notices), 1)
-        self.assertIn("pin `spotipy<3`", notices[0])
+        if sys.version_info >= (3, 10):
+            self.assertIn("pin `spotipy<3`", notices[0])
+        else:
+            self.assertNotIn("pin `spotipy<3`", notices[0])
         self.assertIn(_deprecation.MIGRATION_GUIDE_URL, notices[0])
 
     def test_is_not_a_warning(self):
@@ -44,3 +47,4 @@ class V3NoticeTest(unittest.TestCase):
             with self.assertLogs("spotipy", level="WARNING") as logs:
                 Spotify(auth="T")
         self.assertIn("Python 3.9 stays on spotipy 2.x", logs.output[0])
+        self.assertNotIn("pin `spotipy<3`", logs.output[0])
