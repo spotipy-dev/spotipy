@@ -13,7 +13,6 @@ import logging
 import os
 import time
 import urllib.parse as urllibparse
-import warnings
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qsl, urlparse
@@ -189,19 +188,10 @@ class SpotifyClientCredentials(SpotifyAuthBase):
         Else fetches a new token and returns it
 
             Parameters:
-            - as_dict: (deprecated) a boolean indicating if returning the access token
+            - as_dict: a boolean indicating if returning the access token
                 as a token_info dictionary, otherwise it will be returned
                 as a string.
         """
-        if as_dict:
-            warnings.warn(
-                "You're using 'as_dict = True'."
-                "get_access_token will return the token string directly in future "
-                "versions. Please adjust your code accordingly, or use "
-                "get_cached_token instead.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
 
         if check_cache:
             token_info = self.cache_handler.get_cached_token()
@@ -280,9 +270,9 @@ class SpotifyOAuth(SpotifyAuthBase):
              * state: Optional, no verification is performed
              * scope: Optional, either a list of scopes or comma separated string of scopes.
                       e.g, "playlist-read-private,playlist-read-collaborative"
-             * cache_path: (deprecated) Optional, will otherwise be generated
+             * cache_path: Optional, will otherwise be generated
                            (takes precedence over `username`)
-             * username: (deprecated) Optional or set as environment variable
+             * username: Optional or set as environment variable
                          (will set `cache_path` to `.cache-{username}`)
              * proxies: Optional, proxy for the requests library to route through
              * show_dialog: Optional, interpreted as boolean
@@ -304,23 +294,10 @@ class SpotifyOAuth(SpotifyAuthBase):
         self.redirect_uri = redirect_uri
         self.state = state
         self.scope = self._normalize_scope(scope)
-        if username or cache_path:
-            warnings.warn("Specifying cache_path or username as arguments to SpotifyOAuth " +
-                          "will be deprecated. Instead, please create a CacheFileHandler " +
-                          "instance with the desired cache_path and username and pass it " +
-                          "to SpotifyOAuth as the cache_handler. For example:\n\n" +
-                          "\tfrom spotipy.oauth2 import CacheFileHandler\n" +
-                          "\thandler = CacheFileHandler(cache_path=cache_path, " +
-                          "username=username)\n" +
-                          "\tsp = spotipy.SpotifyOAuth(client_id, client_secret, " +
-                          "redirect_uri," +
-                          " cache_handler=handler)",
-                          DeprecationWarning
-                          )
-            if cache_handler:
-                _deprecation.warn("A cache_handler has been specified along with a cache_path "
-                                  "or username. The cache_path and username arguments will "
-                                  "be ignored.", UserWarning)
+        if cache_handler and (username or cache_path):
+            _deprecation.warn("A cache_handler has been specified along with a cache_path "
+                              "or username. The cache_path and username arguments will "
+                              "be ignored.", UserWarning)
         if cache_handler:
             assert issubclass(cache_handler.__class__, CacheHandler), \
                 "cache_handler must be a subclass of CacheHandler: " + str(type(cache_handler)) \
@@ -488,19 +465,10 @@ class SpotifyOAuth(SpotifyAuthBase):
 
             Parameters:
                 - code: the response code
-                - as_dict: (deprecated) a boolean indicating if returning the access token
+                - as_dict: a boolean indicating if returning the access token
                             as a token_info dictionary, otherwise it will be returned
                             as a string.
         """
-        if as_dict:
-            warnings.warn(
-                "You're using 'as_dict = True'."
-                "get_access_token will return the token string directly in future "
-                "versions. Please adjust your code accordingly, or use "
-                "get_cached_token instead.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
         if check_cache:
             token_info = self.validate_token(self.cache_handler.get_cached_token())
             if token_info is not None:
@@ -583,24 +551,18 @@ class SpotifyOAuth(SpotifyAuthBase):
         """ Gets the cached token for the app
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version.
+            Removed in spotipy 3.0. Use
+            ``auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())``.
         """
-        warnings.warn("Calling get_cached_token directly on the SpotifyOAuth object will be " +
-                      "deprecated. Instead, please specify a CacheFileHandler instance as " +
-                      "the cache_handler in SpotifyOAuth and use the CacheFileHandler's " +
-                      "get_cached_token method. You can replace:\n\tsp.get_cached_token()" +
-                      "\n\nWith:\n\tsp.validate_token(sp.cache_handler.get_cached_token())",
-                      DeprecationWarning
-                      )
+        _deprecation.warn_removed(
+            f"`{type(self).__name__}.get_cached_token()`",
+            "`auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())`")
         return self.validate_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
-        warnings.warn("Calling _save_token_info directly on the SpotifyOAuth object will be " +
-                      "deprecated. Instead, please specify a CacheFileHandler instance as " +
-                      "the cache_handler in SpotifyOAuth and use the CacheFileHandler's " +
-                      "save_token_to_cache method.",
-                      DeprecationWarning
-                      )
+        _deprecation.warn_removed(
+            f"`{type(self).__name__}._save_token_info()`",
+            "`auth_manager.cache_handler.save_token_to_cache(token_info)`")
         self.cache_handler.save_token_to_cache(token_info)
         return None
 
@@ -641,9 +603,9 @@ class SpotifyPKCE(SpotifyAuthBase):
              * state: Optional, no verification is performed
              * scope: Optional, either a list of scopes or comma separated string of scopes.
                       e.g, "playlist-read-private,playlist-read-collaborative"
-             * cache_path: (deprecated) Optional, will otherwise be generated
+             * cache_path: Optional, will otherwise be generated
                            (takes precedence over `username`)
-             * username: (deprecated) Optional or set as environment variable
+             * username: Optional or set as environment variable
                          (will set `cache_path` to `.cache-{username}`)
              * proxies: Optional, proxy for the requests library to route through
              * requests_timeout: Optional, tell Requests to stop waiting for a response after
@@ -662,22 +624,10 @@ class SpotifyPKCE(SpotifyAuthBase):
         self.redirect_uri = redirect_uri
         self.state = state
         self.scope = self._normalize_scope(scope)
-        if username or cache_path:
-            warnings.warn("Specifying cache_path or username as arguments to SpotifyPKCE " +
-                          "will be deprecated. Instead, please create a CacheFileHandler " +
-                          "instance with the desired cache_path and username and pass it " +
-                          "to SpotifyPKCE as the cache_handler. For example:\n\n" +
-                          "\tfrom spotipy.oauth2 import CacheFileHandler\n" +
-                          "\thandler = CacheFileHandler(cache_path=cache_path, " +
-                          "username=username)\n" +
-                          "\tsp = spotipy.SpotifyImplicitGrant(client_id, client_secret, " +
-                          "redirect_uri, cache_handler=handler)",
-                          DeprecationWarning
-                          )
-            if cache_handler:
-                _deprecation.warn("A cache_handler has been specified along with a cache_path "
-                                  "or username. The cache_path and username arguments will "
-                                  "be ignored.", UserWarning)
+        if cache_handler and (username or cache_path):
+            _deprecation.warn("A cache_handler has been specified along with a cache_path "
+                              "or username. The cache_path and username arguments will "
+                              "be ignored.", UserWarning)
         if cache_handler:
             assert issubclass(type(cache_handler), CacheHandler), \
                 "type(cache_handler): " + str(type(cache_handler)) + " != " + str(CacheHandler)
@@ -954,22 +904,21 @@ class SpotifyPKCE(SpotifyAuthBase):
         return SpotifyOAuth.parse_auth_response_url(url)
 
     def get_cached_token(self):
-        warnings.warn("Calling get_cached_token directly on the SpotifyPKCE object will be " +
-                      "deprecated. Instead, please specify a CacheFileHandler instance as " +
-                      "the cache_handler in SpotifyOAuth and use the CacheFileHandler's " +
-                      "get_cached_token method. You can replace:\n\tsp.get_cached_token()" +
-                      "\n\nWith:\n\tsp.validate_token(sp.cache_handler.get_cached_token())",
-                      DeprecationWarning
-                      )
+        """ Gets the cached token for the app
+
+            .. deprecated::
+            Removed in spotipy 3.0. Use
+            ``auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())``.
+        """
+        _deprecation.warn_removed(
+            f"`{type(self).__name__}.get_cached_token()`",
+            "`auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())`")
         return self.validate_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
-        warnings.warn("Calling _save_token_info directly on the SpotifyOAuth object will be " +
-                      "deprecated. Instead, please specify a CacheFileHandler instance as " +
-                      "the cache_handler in SpotifyOAuth and use the CacheFileHandler's " +
-                      "save_token_to_cache method.",
-                      DeprecationWarning
-                      )
+        _deprecation.warn_removed(
+            f"`{type(self).__name__}._save_token_info()`",
+            "`auth_manager.cache_handler.save_token_to_cache(token_info)`")
         self.cache_handler.save_token_to_cache(token_info)
         return None
 
@@ -1033,38 +982,23 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
                               getting and saving cached authorization tokens.
                               May be supplied, will otherwise use `CacheFileHandler`.
                               (takes precedence over `cache_path` and `username`)
-        * cache_path: (deprecated) May be supplied, will otherwise be generated
+        * cache_path: May be supplied, will otherwise be generated
                       (takes precedence over `username`)
-        * username: (deprecated) May be supplied or set as environment variable
+        * username: May be supplied or set as environment variable
                     (will set `cache_path` to `.cache-{username}`)
         * show_dialog: Interpreted as boolean
         """
-        logger.warning("Spotify is deprecating the Implicit "
-                       "Grant Flow for client-side code. Use the SpotifyPKCE "
-                       "auth manager instead of SpotifyImplicitGrant. For "
-                       "more details and a guide to switching, see "
-                       "help(SpotifyImplicitGrant).")
+        _deprecation.warn_removed(
+            "`SpotifyImplicitGrant` (Spotify no longer supports the implicit grant flow)",
+            "`SpotifyPKCE`; see help(SpotifyImplicitGrant) for the switch")
 
         self.client_id = client_id
         self.redirect_uri = redirect_uri
         self.state = state
-        if username or cache_path:
-            warnings.warn("Specifying cache_path or username as arguments to " +
-                          "SpotifyImplicitGrant will be deprecated. Instead, please create " +
-                          "a CacheFileHandler instance with the desired cache_path and " +
-                          "username and pass it to SpotifyImplicitGrant as the " +
-                          "cache_handler. For example:\n\n" +
-                          "\tfrom spotipy.oauth2 import CacheFileHandler\n" +
-                          "\thandler = CacheFileHandler(cache_path=cache_path, " +
-                          "username=username)\n" +
-                          "\tsp = spotipy.SpotifyImplicitGrant(client_id, client_secret, " +
-                          "redirect_uri, cache_handler=handler)",
-                          DeprecationWarning
-                          )
-            if cache_handler:
-                _deprecation.warn("A cache_handler has been specified along with a cache_path "
-                                  "or username. The cache_path and username arguments will "
-                                  "be ignored.", UserWarning)
+        if cache_handler and (username or cache_path):
+            _deprecation.warn("A cache_handler has been specified along with a cache_path "
+                              "or username. The cache_path and username arguments will "
+                              "be ignored.", UserWarning)
         if cache_handler:
             assert issubclass(type(cache_handler), CacheHandler), \
                 "type(cache_handler): " + str(type(cache_handler)) + " != " + str(CacheHandler)
@@ -1215,25 +1149,18 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         """ Gets the cached token for the app
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version.
+            Removed in spotipy 3.0. Use
+            ``auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())``.
         """
-        warnings.warn("Calling get_cached_token directly on the SpotifyImplicitGrant " +
-                      "object will be deprecated. Instead, please specify a " +
-                      "CacheFileHandler instance as the cache_handler in SpotifyOAuth " +
-                      "and use the CacheFileHandler's get_cached_token method. " +
-                      "You can replace:\n\tsp.get_cached_token()" +
-                      "\n\nWith:\n\tsp.validate_token(sp.cache_handler.get_cached_token())",
-                      DeprecationWarning
-                      )
+        _deprecation.warn_removed(
+            f"`{type(self).__name__}.get_cached_token()`",
+            "`auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())`")
         return self.validate_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
-        warnings.warn("Calling _save_token_info directly on the SpotifyImplicitGrant " +
-                      "object will be deprecated. Instead, please specify a " +
-                      "CacheFileHandler instance as the cache_handler in SpotifyOAuth " +
-                      "and use the CacheFileHandler's save_token_to_cache method.",
-                      DeprecationWarning
-                      )
+        _deprecation.warn_removed(
+            f"`{type(self).__name__}._save_token_info()`",
+            "`auth_manager.cache_handler.save_token_to_cache(token_info)`")
         self.cache_handler.save_token_to_cache(token_info)
         return None
 

@@ -6,13 +6,13 @@ __all__ = ["CLIENT_CREDS_ENV_VARS", "prompt_for_user_token"]
 
 import logging
 import os
-import warnings
 from types import TracebackType
 
 import requests
 import urllib3
 
 import spotipy
+from spotipy import _deprecation
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,8 @@ def prompt_for_user_token(
         suitable for use with the spotipy.Spotify constructor.
 
         .. deprecated::
-            This method is deprecated and may be removed in a future version.
+            Removed in spotipy 3.0. Use
+            ``spotipy.Spotify(auth_manager=SpotifyOAuth(scope=...))`` instead.
 
         Parameters:
             - username - the Spotify username. (optional)
@@ -53,13 +54,9 @@ def prompt_for_user_token(
             - oauth_manager - OAuth manager object. (optional)
             - show_dialog - If True, a login prompt always shows or defaults to False. (optional)
     """
-    warnings.warn(
-        "'prompt_for_user_token' is deprecated."
-        "Use the following instead: "
-        "    auth_manager=SpotifyOAuth(scope=scope)"
-        "    spotipy.Spotify(auth_manager=auth_manager)",
-        DeprecationWarning
-    )
+    _deprecation.warn_removed(
+        "`util.prompt_for_user_token(...)`",
+        "`spotipy.Spotify(auth_manager=SpotifyOAuth(scope=...))`")
 
     if not oauth_manager:
         if not client_id:

@@ -22,6 +22,8 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - `Spotify(client_credentials_manager=...)` and `Spotify(oauth_manager=...)` emit `SpotipyV3Warning`: use `auth_manager=`.
 - `country=` on `artist_albums()`/`artist_top_tracks()` and `artist_albums(album_type=...)` emit `SpotipyV3Warning`.
 - The 12 alias methods (`playlist_tracks` and the `user_playlist*` aliases), `user_playlist_create`, `user_playlist(user)` without a playlist ID and `user_playlist_remove_specific_occurrences_of_tracks` emit `SpotipyV3Warning` naming the replacement.
+- `SpotifyImplicitGrant(...)`, `util.prompt_for_user_token()` and `get_cached_token()`/`_save_token_info()` on auth managers emit `SpotipyV3Warning`.
+- Removed stale warnings: `get_access_token(as_dict=True)` (`as_dict` stays and keeps returning a dict) and `cache_path=`/`username=` on the auth managers.
 
 ### Behaviour changes
 - `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.
