@@ -1,11 +1,13 @@
+import io
 import unittest
 import unittest.mock as mock
 import urllib.parse as urllibparse
+import webbrowser
 
 import requests
 
 from spotipy.cache_handler import MemoryCacheHandler
-from spotipy.exceptions import SpotifyStateError
+from spotipy.exceptions import SpotifyOauthError, SpotifyStateError
 from spotipy.oauth2 import SpotifyOAuth, SpotifyPKCE
 
 REDIRECT = "http://127.0.0.1:8080/callback"
@@ -50,7 +52,16 @@ class FakeServer:
         pass
 
 
-class DefaultStateTest(unittest.TestCase):
+class QuietTestCase(unittest.TestCase):
+    """Keeps the login hints spotipy prints to stderr out of the test output."""
+
+    def setUp(self):
+        stderr = mock.patch("spotipy.oauth2.sys.stderr", io.StringIO())
+        stderr.start()
+        self.addCleanup(stderr.stop)
+
+
+class DefaultStateTest(QuietTestCase):
 
     def test_paste_flow_sends_a_random_state_and_accepts_it_back(self):
         for manager in _managers(open_browser=False):
@@ -69,15 +80,17 @@ class DefaultStateTest(unittest.TestCase):
 
     def test_paste_flow_rejects_a_foreign_state(self):
         for manager in _managers(open_browser=False):
-            with mock.patch.object(type(manager), "_get_user_input",
-                                   return_value=f"{REDIRECT}?code=CODE&state=forged"):
+            with self.subTest(type(manager).__name__), \
+                    mock.patch.object(type(manager), "_get_user_input",
+                                      return_value=f"{REDIRECT}?code=CODE&state=forged"):
                 with self.assertRaises(SpotifyStateError):
                     manager._get_auth_response_interactive()
 
     def test_paste_flow_rejects_a_missing_state(self):
         for manager in _managers(open_browser=False):
-            with mock.patch.object(type(manager), "_get_user_input",
-                                   return_value=f"{REDIRECT}?code=CODE"):
+            with self.subTest(type(manager).__name__), \
+                    mock.patch.object(type(manager), "_get_user_input",
+                                      return_value=f"{REDIRECT}?code=CODE"):
                 with self.assertRaises(SpotifyStateError):
                     manager._get_auth_response_interactive()
 
@@ -101,9 +114,68 @@ class DefaultStateTest(unittest.TestCase):
                     with self.assertRaises(SpotifyStateError):
                         manager._get_auth_response_local_server(8080)
 
+    def test_local_server_rejects_a_missing_state(self):
+        for manager in _managers():
+            with self.subTest(type(manager).__name__), \
+                    mock.patch.object(type(manager), "_open_auth_url"), \
+                    mock.patch("spotipy.oauth2.start_local_http_server",
+                               return_value=FakeServer(None)):
+                with self.assertRaises(SpotifyStateError):
+                    manager._get_auth_response_local_server(8080)
+
+    def test_local_server_reports_an_oauth_error_before_the_state_check(self):
+        for manager in _managers():
+            with self.subTest(type(manager).__name__), \
+                    mock.patch.object(type(manager), "_open_auth_url"), \
+                    mock.patch("spotipy.oauth2.start_local_http_server",
+                               return_value=FakeServer(
+                                   None, error=SpotifyOauthError("access_denied"))):
+                with self.assertRaises(SpotifyOauthError) as raised:
+                    manager._get_auth_response_local_server(8080)
+                self.assertNotIsInstance(raised.exception, SpotifyStateError)
+                self.assertIn("access_denied", str(raised.exception))
+
     def test_user_state_is_still_used_as_is(self):
         for manager in _managers(state="mine"):
             self.assertEqual(manager._login_state(), "mine")
+
+
+class StateNotLoggedTest(QuietTestCase):
+    """The live state is a CSRF token: log lines mask it, the paste prompt keeps it."""
+
+    def test_opened_and_navigate_log_lines_mask_the_state(self):
+        for manager in _managers():
+            for opened in (True, False):
+                with self.subTest(type(manager).__name__, browser_opened=opened):
+                    effect = None if opened else webbrowser.Error("no browser")
+                    with mock.patch("spotipy.oauth2.webbrowser.open", side_effect=effect), \
+                            self.assertLogs("spotipy.oauth2", "INFO") as logs:
+                        manager._open_auth_url("live-state-123")
+                    text = "\n".join(logs.output)
+                    self.assertIn("Opened" if opened else "Please navigate here", text)
+                    self.assertNotIn("live-state-123", text)
+                    self.assertIn("state=<redacted>", text)
+                    self.assertIn("client_id=id", text)  # the rest of the URL stays
+
+    def test_browser_gets_the_full_url(self):
+        for manager in _managers():
+            with mock.patch("spotipy.oauth2.webbrowser.open") as browser_open:
+                manager._open_auth_url("live-state-123")
+            self.assertEqual(_query(browser_open.call_args.args[0])["state"],
+                             "live-state-123")
+
+    def test_paste_prompt_keeps_the_full_url(self):
+        for manager in _managers(open_browser=False):
+            with self.subTest(type(manager).__name__):
+                prompts = []
+                with mock.patch.object(type(manager), "_get_user_input",
+                                       side_effect=lambda prompt: prompts.append(prompt)
+                                       or f"{REDIRECT}?code=CODE&state=mine"), \
+                        mock.patch.object(type(manager), "_login_state",
+                                          return_value="mine"):
+                    manager._get_auth_response_interactive()
+                self.assertIn("state=mine", prompts[0])
+                self.assertNotIn("<redacted>", prompts[0])
 
 
 class WebAppsUnaffectedTest(unittest.TestCase):

@@ -15,7 +15,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - `SpotifyOAuth` and `SpotifyPKCE` default to the redirect URI `http://127.0.0.1:8080/callback` when neither `redirect_uri=` nor `SPOTIPY_REDIRECT_URI` is set (before, this raised).
 - Before a login opens the browser, spotipy prints the exact redirect URI to stderr and where to register it. If the port is busy, the error says how to pick another.
 - `auth_timeout=` on `SpotifyOAuth` and `SpotifyPKCE`: stop waiting for the browser login after that many seconds. The default, `None`, waits forever as before.
-- When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state`. Web apps that call `get_access_token(code=...)` are unaffected.
+- When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state` (masked in spotipy's log lines). Web apps that call `get_access_token(code=...)` are unaffected.
 - `Spotify(max_retry_after=...)`: raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping when Spotify's `Retry-After` is longer. The default, `None`, keeps sleeping as before.
 - `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.

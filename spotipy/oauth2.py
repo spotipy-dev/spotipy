@@ -23,7 +23,7 @@ from urllib.parse import parse_qsl, urlparse
 import requests
 
 from spotipy import _deprecation
-from spotipy._redact import redact
+from spotipy._redact import redact, redact_state
 from spotipy.cache_handler import CacheFileHandler, CacheHandler
 from spotipy.exceptions import SpotifyOauthError, SpotifyStateError
 from spotipy.util import (CLIENT_CREDS_ENV_VARS, REQUESTS_SESSION,
@@ -444,9 +444,9 @@ class SpotifyOAuth(SpotifyAuthBase):
         auth_url = self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
-            logger.info(f"Opened {auth_url} in your browser")
+            logger.info(f"Opened {redact_state(auth_url)} in your browser")
         except webbrowser.Error:
-            logger.error(f"Please navigate here: {auth_url}")
+            logger.error(f"Please navigate here: {redact_state(auth_url)}")
 
     def _get_auth_response_interactive(self, open_browser=False):
         expected_state = self._login_state()
@@ -762,9 +762,9 @@ class SpotifyPKCE(SpotifyAuthBase):
         auth_url = self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
-            logger.info(f"Opened {auth_url} in your browser")
+            logger.info(f"Opened {redact_state(auth_url)} in your browser")
         except webbrowser.Error:
-            logger.error(f"Please navigate here: {auth_url}")
+            logger.error(f"Please navigate here: {redact_state(auth_url)}")
 
     def _get_auth_response(self, open_browser=None):
         logger.info('User authentication requires interaction with your '
