@@ -36,6 +36,27 @@ def _make_authorization_headers(client_id, client_secret):
     return {"Authorization": f"Basic {auth_header.decode('ascii')}"}
 
 
+def _warn_on_redirect_uri(redirect_uri):
+    """Warn about redirect URIs that spotipy 3.0 rejects (Spotify does already)."""
+    try:
+        parsed = urlparse(redirect_uri)
+        host = parsed.hostname
+    except ValueError:
+        return
+    if parsed.scheme != "http":
+        return
+    if host == "localhost":
+        _deprecation.warn(
+            f"redirect_uri {redirect_uri!r} uses `localhost`, which Spotify no longer "
+            "accepts; spotipy 3.0 raises for it. Use `http://127.0.0.1:<port>/...` "
+            "instead and register that exact URI for your app.")
+    elif host not in ("127.0.0.1", "::1"):
+        _deprecation.warn(
+            f"redirect_uri {redirect_uri!r} uses http:// on a host that is not a "
+            "loopback address, which Spotify no longer accepts; spotipy 3.0 raises for "
+            "it. Use https://, or `http://127.0.0.1:<port>/...` for a local script.")
+
+
 def _ensure_value(value, env_key):
     env_val = CLIENT_CREDS_ENV_VARS[env_key]
     _val = value or os.getenv(env_val)
@@ -292,6 +313,7 @@ class SpotifyOAuth(SpotifyAuthBase):
         self.client_id = client_id
         self.client_secret = client_secret
         self.redirect_uri = redirect_uri
+        _warn_on_redirect_uri(self.redirect_uri)
         self.state = state
         self.scope = self._normalize_scope(scope)
         if cache_handler and (username or cache_path):
@@ -423,17 +445,6 @@ class SpotifyOAuth(SpotifyAuthBase):
 
         redirect_info = urlparse(self.redirect_uri)
         redirect_host, redirect_port = get_host_port(redirect_info.netloc)
-
-        if redirect_host == 'localhost':
-            logger.warning(
-                "Using 'localhost' as a redirect URI is being deprecated. "
-                "Use a loopback IP address such as 127.0.0.1 "
-                "to ensure your app remains functional.")
-
-        if redirect_info.scheme == "http" and redirect_host not in ("127.0.0.1", "localhost"):
-            logger.warning(
-                "Redirect URIs using HTTP are being deprecated. "
-                "To ensure your app remains functional, use HTTPS instead.")
 
         if open_browser is None:
             open_browser = self.open_browser
@@ -622,6 +633,7 @@ class SpotifyPKCE(SpotifyAuthBase):
         super().__init__(requests_session)
         self.client_id = client_id
         self.redirect_uri = redirect_uri
+        _warn_on_redirect_uri(self.redirect_uri)
         self.state = state
         self.scope = self._normalize_scope(scope)
         if cache_handler and (username or cache_path):
@@ -712,17 +724,6 @@ class SpotifyPKCE(SpotifyAuthBase):
 
         if open_browser is None:
             open_browser = self.open_browser
-
-        if redirect_host == 'localhost':
-            logger.warning(
-                "Using 'localhost' as a redirect URI is being deprecated. "
-                "Use a loopback IP address such as 127.0.0.1 "
-                "to ensure your app remains functional.")
-
-        if redirect_info.scheme == "http" and redirect_host not in ("127.0.0.1", "localhost"):
-            logger.warning(
-                "Redirect URIs using HTTP are being deprecated. "
-                "To ensure your app remains functional, use HTTPS instead.")
 
         if (
                 open_browser
