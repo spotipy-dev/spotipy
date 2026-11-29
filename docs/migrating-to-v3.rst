@@ -1,0 +1,127 @@
+Migrating to spotipy 3.0
+========================
+
+spotipy 3.0 is coming. Version 2.27 changes nothing that already works: it
+warns about everything that changes or is removed in 3.0, and each warning
+names what to use instead.
+
+- The warnings are ``spotipy.SpotipyV3Warning``, a ``FutureWarning``, so Python
+  shows them by default. Each one points at the line of your code that
+  triggers it.
+- To find them all, run your code or your test suite with
+  ``python -W error::spotipy.SpotipyV3Warning``: every warning becomes an error
+  with a traceback.
+- To stay on 2.x for now, pin ``spotipy<3``. Python 3.8 and 3.9 stay on 2.x:
+  spotipy 3.0 needs Python 3.10 or newer.
+- When the first ``Spotify`` client is created, spotipy logs a one-time
+  "spotipy 3.0 is coming" notice. Set ``SPOTIPY_NO_V3_NOTICE=1`` to hide it.
+
+This page is a short list for now. A full guide comes with 3.0.
+
+What changes in 3.0
+-------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 25 35
+
+   * - 3.0 change
+     - 2.27 warns when...
+     - Use instead
+   * - ``Spotify(client_credentials_manager=...)`` and
+       ``Spotify(oauth_manager=...)`` are removed
+     - passed
+     - ``Spotify(auth_manager=...)``
+   * - ``country=`` is removed on ``artist_albums()`` and ``artist_top_tracks()``
+     - passed
+     - ``market=`` (accepted from 2.27)
+   * - ``artist_albums(album_type=...)`` is removed
+     - passed
+     - ``include_groups=``
+   * - ``playlist_tracks()`` is removed
+     - called
+     - ``playlist_items(playlist_id, additional_types=('track',))``
+   * - ``user_playlist(user, playlist_id)`` is removed
+     - called
+     - ``playlist(playlist_id)``
+   * - ``user_playlist_tracks()`` is removed
+     - called
+     - ``playlist_items(playlist_id, additional_types=('track',))``
+   * - ``user_playlist_change_details()`` is removed
+     - called
+     - ``playlist_change_details(playlist_id, ...)``
+   * - ``user_playlist_unfollow()`` is removed
+     - called
+     - ``current_user_unfollow_playlist(playlist_id)``
+   * - ``user_playlist_add_tracks()`` and ``user_playlist_add_episodes()`` are removed
+     - called
+     - ``playlist_add_items(playlist_id, items)``
+   * - ``user_playlist_replace_tracks()`` is removed
+     - called
+     - ``playlist_replace_items(playlist_id, items)``
+   * - ``user_playlist_reorder_tracks()`` is removed
+     - called
+     - ``playlist_reorder_items(playlist_id, ...)``
+   * - ``user_playlist_remove_all_occurrences_of_tracks()`` is removed
+     - called
+     - ``playlist_remove_all_occurrences_of_items(playlist_id, items)``
+   * - ``user_playlist_follow_playlist()`` is removed
+     - called
+     - ``current_user_follow_playlist(playlist_id)``
+   * - ``user_playlist_is_following()`` is removed
+     - called
+     - ``current_user_saved_items([playlist_uri])``
+   * - ``user_playlist_create()``, ``user_playlist(user)`` without a playlist ID and
+       ``user_playlist_remove_specific_occurrences_of_tracks()`` are removed
+       (Spotify removed their endpoints)
+     - called
+     - ``current_user_playlist_create()``, ``playlist(playlist_id)``,
+       ``playlist_remove_specific_occurrences_of_items()``
+   * - ``SpotifyImplicitGrant`` is removed
+     - constructed
+     - ``SpotifyPKCE``
+   * - ``util.prompt_for_user_token()`` is removed
+     - called
+     - ``SpotifyOAuth`` with ``Spotify(auth_manager=...)``
+   * - ``get_cached_token()`` and ``_save_token_info()`` on auth managers are removed
+     - called
+     - ``auth_manager.cache_handler.get_cached_token()`` /
+       ``save_token_to_cache()``
+   * - A ``localhost`` or non-loopback ``http://`` redirect URI raises
+     - ``SpotifyOAuth``/``SpotifyPKCE`` is created with one
+     - ``http://127.0.0.1:<port>/...`` (register it in the Spotify dashboard)
+   * - ``SpotifyClientCredentials`` no longer writes a cache file; tokens stay in
+       memory
+     - the default cache file is written
+     - ``cache_handler=MemoryCacheHandler()`` to switch now, or
+       ``cache_handler=CacheFileHandler(...)`` to keep a file
+   * - A 5xx error is retried for GET only, not POST/PUT/DELETE
+     - such a retry happens
+     - retry writes in your own code
+   * - A ``Retry-After`` over 60 s on a 429 raises ``SpotifyRateLimitError``
+       instead of sleeping
+     - such a wait happens
+     - catch ``SpotifyRateLimitError``; ``Spotify(max_retry_after=...)`` (from
+       2.27) sets the limit
+   * - Invalid player arguments raise ``ValueError`` (``start_playback``,
+       ``seek_track``, ``repeat``, ``volume``, ``shuffle``)
+     - passed (2.x ignores the call)
+     - valid arguments
+   * - ``CacheHandler`` becomes an abstract base class
+     - a subclass doesn't implement both ``get_cached_token`` and
+       ``save_token_to_cache``
+     - implement both
+   * - ``RedisCacheHandler``/``MemcacheCacheHandler`` change their default key
+       (the legacy ``'token_info'`` key is still read)
+     - created without ``key=``
+     - ``key=`` with a value unique to each user
+   * - A symlinked or foreign-owned token cache file is refused on read
+     - such a cache is read (a logged warning)
+     - pass the real path as ``cache_path``, or fix the file's owner
+   * - ``redis`` becomes an optional extra
+     - (no warning: anyone using ``RedisCacheHandler`` already has it)
+     - ``pip install spotipy[redis]``
+
+Methods that Spotify deprecated (``audio_features``, ``recommendations``,
+``featured_playlists`` and others) emit a ``DeprecationWarning`` instead: they
+may stop working at Spotify's end, but they remain available in spotipy 3.0.
