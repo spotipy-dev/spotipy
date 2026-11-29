@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 Add your changes below.
 
+### Security
+
+- The token cache file is now written atomically with 0600 permissions from the start (no window where it is readable by others), and writes never follow a planted symlink: the symlink is replaced by a regular file. Reading still works through a symlinked or foreign-owned cache, with a warning; both will be refused in spotipy 3.0. Reads refuse non-regular files and foreign-owned files that are writable by others, and a cache we own that others can read or write is restricted to 0600. See GHSA-8792-vxc9-gpgv. If you deliberately symlinked your cache file, pass the real path as `cache_path`. The cache file should be owned by the user running spotipy (for example, when running with `sudo` or as root in Docker against a user's cache file, fix the ownership or point `cache_path` at a file that user owns).
+
 ### Behaviour changes
 
 - `artist_top_tracks()` now really sends its default `market=US`, so results may differ.
