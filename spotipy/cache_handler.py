@@ -17,6 +17,7 @@ import time
 
 from redis import RedisError
 
+from spotipy import _deprecation
 from spotipy.util import CLIENT_CREDS_ENV_VARS
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,12 @@ _POSIX = os.name == "posix"
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 # Never block opening a FIFO planted at the cache path; the fd checks reject it.
 _NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+
+_LEGACY_KEY_WARNING = (
+    "{cls} with no key= stores every user's token under the same key "
+    "'token_info'. A multi-user app must pass key= with a value unique to each "
+    "user (e.g. key=f'spotipy:{{user_id}}'). spotipy 3.0 changes the default key, "
+    "and still reads the legacy 'token_info' key so existing tokens keep working.")
 
 
 def _restrict_to_owner(fd, path):
@@ -129,6 +136,17 @@ class CacheHandler():
     and save_token_to_cache methods with the same input and output
     structure as the CacheHandler class.
     """
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        missing = [name for name in ("get_cached_token", "save_token_to_cache")
+                   if getattr(cls, name) is getattr(CacheHandler, name)]
+        if missing:
+            _deprecation.warn(
+                f"CacheHandler subclass {cls.__qualname__} does not implement "
+                f"{' and '.join(missing)}. spotipy 3.0 makes CacheHandler an abstract "
+                "base class, so this class can't be instantiated there; implement both "
+                "get_cached_token and save_token_to_cache.")
 
     def get_cached_token(self):
         """
@@ -343,6 +361,8 @@ class RedisCacheHandler(CacheHandler):
                    (takes precedence over `token_info`)
         """
         self.redis = redis
+        if not key:
+            _deprecation.warn(_LEGACY_KEY_WARNING.format(cls="RedisCacheHandler"))
         self.key = key if key else 'token_info'
 
     def get_cached_token(self):
@@ -376,6 +396,8 @@ class MemcacheCacheHandler(CacheHandler):
                    (takes precedence over `token_info`)
         """
         self.memcache = memcache
+        if not key:
+            _deprecation.warn(_LEGACY_KEY_WARNING.format(cls="MemcacheCacheHandler"))
         self.key = key if key else 'token_info'
 
     def get_cached_token(self):

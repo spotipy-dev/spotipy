@@ -30,6 +30,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - Retrying a POST/PUT/DELETE after a 5xx emits `SpotipyV3Warning` once per process: 3.0 retries 5xx for GET only.
 - Invalid player arguments (`start_playback`, `seek_track`, `repeat`, `volume`, `shuffle`) are still logged and ignored, and now also emit `SpotipyV3Warning`: 3.0 raises `ValueError`.
 - Sleeping more than 60 s for a `Retry-After` emits `SpotipyV3Warning` once per process: 3.0 raises `SpotifyRateLimitError` instead.
+- A `CacheHandler` subclass that doesn't implement both `get_cached_token` and `save_token_to_cache` emits `SpotipyV3Warning` when the class is defined, and so do `RedisCacheHandler`/`MemcacheCacheHandler` without `key=`.
 
 ### Behaviour changes
 - `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.
