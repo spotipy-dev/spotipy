@@ -12,6 +12,7 @@ Add your changes below.
 Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
 
 ### Added
+- `Spotify(max_retry_after=...)`: raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping when Spotify's `Retry-After` is longer. The default, `None`, keeps sleeping as before.
 - `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
@@ -27,6 +28,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory unless you pass `cache_handler=`.
 - Removed stale warnings: `get_access_token(as_dict=True)` (`as_dict` stays and keeps returning a dict) and `cache_path=`/`username=` on the auth managers.
 - Retrying a POST/PUT/DELETE after a 5xx emits `SpotipyV3Warning` once per process: 3.0 retries 5xx for GET only.
+- Sleeping more than 60 s for a `Retry-After` emits `SpotipyV3Warning` once per process: 3.0 raises `SpotifyRateLimitError` instead.
 
 ### Behaviour changes
 - `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.

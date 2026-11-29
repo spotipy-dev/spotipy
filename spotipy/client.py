@@ -147,6 +147,7 @@ class Spotify:
         status_retries=max_retries,
         backoff_factor=0.3,
         language=None,
+        max_retry_after=None,
     ):
         """
         Creates a Spotify API client.
@@ -182,6 +183,12 @@ class Spotify:
         :param language:
             The language parameter advertises what language the user prefers to see.
             See ISO-639-1 language code: https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes
+        :param max_retry_after:
+            If Spotify answers 429 with a ``Retry-After`` longer than this many
+            seconds, raise ``SpotifyRateLimitError`` instead of sleeping.
+            ``None`` (default) sleeps as long as Spotify asks; spotipy 3.0
+            defaults to 60. Applies to the session spotipy builds, not to a
+            ``requests_session`` you pass in.
         """
         _deprecation.show_v3_notice()
         if client_credentials_manager is not None:
@@ -201,6 +208,7 @@ class Spotify:
         self.retries = retries
         self.status_retries = status_retries
         self.language = language
+        self.max_retry_after = max_retry_after
 
         if isinstance(requests_session, requests.Session):
             self._session = requests_session
@@ -240,7 +248,8 @@ class Spotify:
             allowed_methods=frozenset(['GET', 'POST', 'PUT', 'DELETE']),
             status=self.status_retries,
             backoff_factor=self.backoff_factor,
-            status_forcelist=self.status_forcelist)
+            status_forcelist=self.status_forcelist,
+            max_retry_after=self.max_retry_after)
 
         adapter = requests.adapters.HTTPAdapter(max_retries=retry)
         self._session.mount('http://', adapter)

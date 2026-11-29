@@ -21,6 +21,19 @@ class SpotifyException(SpotifyBaseException):
                 f"reason: {self.reason}")
 
 
+class SpotifyRateLimitError(SpotifyException):
+    """Spotify asked to wait longer (``Retry-After``) than ``max_retry_after``.
+
+    ``retry_after`` is the wait in seconds. Sleep that long and try again, or
+    stop. Only raised when ``Spotify(max_retry_after=...)`` is set (2.27).
+    """
+
+    def __init__(self, http_status=429, code=-1, msg="", reason=None, headers=None,
+                 retry_after=None):
+        super().__init__(http_status, code, msg, reason=reason, headers=headers)
+        self.retry_after = retry_after
+
+
 class SpotifyOauthError(SpotifyBaseException):
     """ Error during Auth Code or Implicit Grant flow """
 

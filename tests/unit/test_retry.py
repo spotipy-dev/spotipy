@@ -1,9 +1,12 @@
+import inspect
 import threading
 import unittest
+import unittest.mock as mock
 import warnings
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from spotipy import Spotify, SpotipyV3Warning, _deprecation
+from spotipy import (Spotify, SpotifyException, SpotifyRateLimitError,
+                     SpotipyV3Warning, _deprecation)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -73,3 +76,52 @@ class FiveHundredRetryTest(LocalApiTest):
     def test_429_retry_on_post_does_not_warn(self):
         _Handler.script = [(429, {"Retry-After": "0"}), (200, {})]
         self.assertEqual(self.v3(self.spotify()._post, "me/playlists", payload={}), [])
+
+
+class MaxRetryAfterTest(LocalApiTest):
+
+    def test_long_retry_after_raises_rate_limit_error(self):
+        _Handler.script = [(429, {"Retry-After": "120"})]
+        sp = self.spotify(max_retry_after=60)
+        with self.assertRaises(SpotifyRateLimitError) as raised:
+            sp.track("4u7EnebtmKWzUH433cf5Qv")
+        error = raised.exception
+        self.assertIsInstance(error, SpotifyException)
+        self.assertEqual((error.http_status, error.retry_after), (429, 120))
+        self.assertIn("max_retry_after=60", str(error))
+        self.assertEqual(_Handler.seen, ["GET"])  # no sleep, no second request
+
+    def test_short_retry_after_is_slept_through(self):
+        _Handler.script = [(429, {"Retry-After": "1"}), (200, {})]
+        sp = self.spotify(max_retry_after=60)
+        with mock.patch("time.sleep") as sleep:
+            sp.track("4u7EnebtmKWzUH433cf5Qv")
+        sleep.assert_called_with(1)
+        self.assertEqual(_Handler.seen, ["GET", "GET"])
+
+    def test_setting_survives_urllib3_rebuilding_the_retry(self):
+        sp = self.spotify(max_retry_after=5)
+        retry = sp._session.get_adapter("https://").max_retries
+        self.assertEqual(retry.new(total=1).max_retry_after, 5)
+
+    def test_default_none_sleeps_and_warns_once_over_60s(self):
+        _Handler.script = [(429, {"Retry-After": "120"}), (200, {}),
+                           (429, {"Retry-After": "90"}), (200, {})]
+        sp = self.spotify()
+        with mock.patch("time.sleep") as sleep:
+            caught = self.v3(lambda: [sp.track("4u7EnebtmKWzUH433cf5Qv") for _ in range(2)])
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [120, 90])
+        self.assertEqual(len(caught), 1)
+        self.assertIn("raises SpotifyRateLimitError for waits over 60 s",
+                      str(caught[0].message))
+        self.assertEqual(caught[0].filename, __file__)
+
+    def test_default_none_short_wait_does_not_warn(self):
+        _Handler.script = [(429, {"Retry-After": "30"}), (200, {})]
+        with mock.patch("time.sleep"):
+            self.assertEqual(self.v3(self.spotify().track, "4u7EnebtmKWzUH433cf5Qv"), [])
+
+    def test_max_retry_after_is_appended_last(self):
+        # Positional calls to Spotify(...) written for 2.26 must not shift.
+        names = list(inspect.signature(Spotify.__init__).parameters)
+        self.assertEqual(names[-2:], ["language", "max_retry_after"])
