@@ -5,7 +5,6 @@ __all__ = ["Spotify", "SpotifyException"]
 import json
 import logging
 import re
-import warnings
 from collections import defaultdict
 
 import requests
@@ -716,11 +715,9 @@ class Spotify:
                 - additional_types - list of item types to return.
                                      valid types are: track and episode
         """
-        warnings.warn(
-            "You should use `playlist_items(playlist_id, ...,"
-            "additional_types=('track',))` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed(
+            "`playlist_tracks(...)`",
+            "`playlist_items(playlist_id, ..., additional_types=('track',))`")
         return self.playlist_items(playlist_id, fields, limit, offset,
                                    market, additional_types)
 
@@ -790,13 +787,13 @@ class Spotify:
                 - playlist_id - the id of the playlist
                 - fields - which fields to return
         """
-        warnings.warn(
-            "You should use `playlist(playlist_id)` instead",
-            DeprecationWarning,
-        )
-
         if playlist_id is None:
+            _deprecation.warn_removed(
+                "`user_playlist(user)` without a playlist_id (Spotify removed the "
+                "starred playlist)", "`playlist(playlist_id)`")
             return self._get(f"users/{user}/starred")
+        _deprecation.warn_removed("`user_playlist(user, playlist_id)`",
+                                  "`playlist(playlist_id)`")
         return self.playlist(playlist_id, fields=fields, market=market)
 
     def user_playlist_tracks(
@@ -812,7 +809,7 @@ class Spotify:
 
             .. deprecated::
             This method is deprecated and may be removed in a future version. Use
-            `playlist_tracks(playlist_id)` instead.
+            `playlist_items(playlist_id, additional_types=('track',))` instead.
 
             Parameters:
                 - user - the id of the user
@@ -822,16 +819,16 @@ class Spotify:
                 - offset - the index of the first track to return
                 - market - an ISO 3166-1 alpha-2 country code.
         """
-        warnings.warn(
-            "You should use `playlist_tracks(playlist_id)` instead",
-            DeprecationWarning,
-        )
-        return self.playlist_tracks(
+        _deprecation.warn_removed(
+            "`user_playlist_tracks(...)`",
+            "`playlist_items(playlist_id, ..., additional_types=('track',))`")
+        return self.playlist_items(
             playlist_id,
             limit=limit,
             offset=offset,
             fields=fields,
             market=market,
+            additional_types=("track",),
         )
 
     def user_playlists(self, user, limit=50, offset=0):
@@ -859,12 +856,8 @@ class Spotify:
                 - collaborative - is the created playlist collaborative
                 - description - the description of the playlist
         """
-        warnings.warn(
-            "You're using `user_playlist_create(...)`, "
-            "which is marked as deprecated by Spotify. Use "
-            "current_user_playlist_create(...) instead.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_create(user, ...)`",
+                                  "`current_user_playlist_create(...)`")
         data = {
             "name": name,
             "public": public,
@@ -917,10 +910,8 @@ class Spotify:
                 - collaborative - optional is the playlist collaborative
                 - description - optional description of the playlist
         """
-        warnings.warn(
-            "You should use `playlist_change_details(playlist_id, ...)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_change_details(...)`",
+                                  "`playlist_change_details(playlist_id, ...)`")
 
         return self.playlist_change_details(playlist_id, name, public,
                                             collaborative, description)
@@ -938,10 +929,8 @@ class Spotify:
                 - user - the id of the user
                 - name - the name of the playlist
         """
-        warnings.warn(
-            "You should use `current_user_unfollow_playlist(playlist_id)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_unfollow(...)`",
+                                  "`current_user_unfollow_playlist(playlist_id)`")
         return self.current_user_unfollow_playlist(playlist_id)
 
     def user_playlist_add_tracks(
@@ -961,10 +950,8 @@ class Spotify:
                 - tracks - a list of track URIs, URLs or IDs
                 - position - the position to add the tracks
         """
-        warnings.warn(
-            "You should use `playlist_add_items(playlist_id, tracks)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_add_tracks(...)`",
+                                  "`playlist_add_items(playlist_id, tracks)`")
 
         tracks = [self._get_uri("track", tid) for tid in tracks]
         return self.playlist_add_items(playlist_id, tracks, position)
@@ -986,10 +973,8 @@ class Spotify:
                 - episodes - a list of track URIs, URLs or IDs
                 - position - the position to add the episodes
         """
-        warnings.warn(
-            "You should use `playlist_add_items(playlist_id, episodes)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_add_episodes(...)`",
+                                  "`playlist_add_items(playlist_id, episodes)`")
 
         episodes = [self._get_uri("episode", tid) for tid in episodes]
         return self.playlist_add_items(playlist_id, episodes, position)
@@ -1008,10 +993,8 @@ class Spotify:
                 - playlist_id - the id of the playlist
                 - tracks - the list of track ids to add to the playlist
         """
-        warnings.warn(
-            "You should use `playlist_replace_items(playlist_id, tracks)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_replace_tracks(...)`",
+                                  "`playlist_replace_items(playlist_id, tracks)`")
         return self.playlist_replace_items(playlist_id, tracks)
 
     def user_playlist_reorder_tracks(
@@ -1041,10 +1024,8 @@ class Spotify:
                                   inserted
                 - snapshot_id - optional playlist's snapshot ID
         """
-        warnings.warn(
-            "You should use `playlist_reorder_items(playlist_id, ...)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_reorder_tracks(...)`",
+                                  "`playlist_reorder_items(playlist_id, ...)`")
         return self.playlist_reorder_items(playlist_id, range_start,
                                            insert_before, range_length,
                                            snapshot_id)
@@ -1066,11 +1047,9 @@ class Spotify:
                 - tracks - the list of track ids to remove from the playlist
                 - snapshot_id - optional id of the playlist snapshot
         """
-        warnings.warn(
-            "You should use `playlist_remove_all_occurrences_of_items"
-            "(playlist_id, tracks)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed(
+            "`user_playlist_remove_all_occurrences_of_tracks(...)`",
+            "`playlist_remove_all_occurrences_of_items(playlist_id, tracks)`")
         return self.playlist_remove_all_occurrences_of_items(playlist_id,
                                                              tracks,
                                                              snapshot_id)
@@ -1095,11 +1074,10 @@ class Spotify:
                         { "uri":"1301WleyT98MSxVHPZCA6M", "positions":[7] } ]
                 - snapshot_id - optional id of the playlist snapshot
         """
-        warnings.warn(
-            "You're using `user_playlist_remove_specific_occurrences_of_tracks(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed(
+            "`user_playlist_remove_specific_occurrences_of_tracks(...)` (Spotify removed "
+            "its endpoint)",
+            "`playlist_remove_specific_occurrences_of_items(playlist_id, items)`")
         plid = self._get_id("playlist", playlist_id)
         ftracks = []
         for tr in tracks:
@@ -1129,10 +1107,8 @@ class Spotify:
                 - playlist_owner_id - the user id of the playlist owner
                 - playlist_id - the id of the playlist
         """
-        warnings.warn(
-            "You should use `current_user_follow_playlist(playlist_id)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_follow_playlist(...)`",
+                                  "`current_user_follow_playlist(playlist_id)`")
         return self.current_user_follow_playlist(playlist_id)
 
     def user_playlist_is_following(
@@ -1152,10 +1128,8 @@ class Spotify:
                 - user_ids - the ids of the users that you want to check to see
                     if they follow the playlist. Maximum: 5 ids.
         """
-        warnings.warn(
-            "You should use `playlist_is_following(playlist_id, user_ids)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_is_following(...)`",
+                                  "`playlist_is_following(playlist_id, user_ids)`")
         return self.playlist_is_following(playlist_id, user_ids)
 
     def playlist_change_details(
