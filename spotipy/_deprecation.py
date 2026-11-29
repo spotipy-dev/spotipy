@@ -1,5 +1,7 @@
 """Warnings that point at the caller's code, not at spotipy's."""
 
+import logging
+import os
 import sys
 import warnings
 
@@ -13,6 +15,9 @@ MIGRATION_GUIDE_URL = "https://spotipy.readthedocs.io/en/latest/migrating-to-v3.
 _INTERNAL_PACKAGES = ("spotipy", "requests", "urllib3")
 
 _warned_keys = set()
+_notice_shown = False
+
+logger = logging.getLogger("spotipy")
 
 
 def _is_internal(frame):
@@ -55,3 +60,26 @@ def warn_spotify_deprecated(method, hint=""):
     if hint:
         message += " " + hint
     warn(message, DeprecationWarning)
+
+
+def show_v3_notice():
+    """Log the "spotipy 3.0 is coming" notice, once per process.
+
+    It goes through ``logging`` (WARNING, so it reaches stderr even when the
+    app configured no logging), not ``warnings``: a test suite run with
+    ``-W error`` must not fail just because spotipy is imported.
+    """
+    global _notice_shown
+    if _notice_shown:
+        return
+    _notice_shown = True
+    if os.getenv("SPOTIPY_NO_V3_NOTICE", "").strip().lower() in ("1", "true", "yes"):
+        return
+    message = ("spotipy 3.0 is coming: run your code with warnings shown to see "
+               "what changes; pin `spotipy<3` to stay on 2.x; migration guide: "
+               f"{MIGRATION_GUIDE_URL}")
+    if sys.version_info < (3, 10):
+        message += (f". Python {sys.version_info[0]}.{sys.version_info[1]} stays on "
+                    "spotipy 2.x: spotipy 3.0 needs Python 3.10 or newer")
+    message += ". Set SPOTIPY_NO_V3_NOTICE=1 to hide this notice."
+    logger.warning(message)

@@ -10,6 +10,7 @@ from collections import defaultdict
 
 import requests
 
+from spotipy import _deprecation
 from spotipy._redact import redact
 from spotipy.exceptions import SpotifyException
 from spotipy.util import REQUESTS_SESSION, Retry
@@ -173,6 +174,7 @@ class Spotify:
             The language parameter advertises what language the user prefers to see.
             See ISO-639-1 language code: https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes
         """
+        _deprecation.show_v3_notice()
         self.prefix = "https://api.spotify.com/v1/"
         self._auth = auth
         self.client_credentials_manager = client_credentials_manager

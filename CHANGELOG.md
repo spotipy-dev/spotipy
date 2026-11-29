@@ -13,6 +13,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 
 ### Added
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
+- A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
 
 ### Changed
 
