@@ -95,3 +95,28 @@ class LibraryEndpointsTest(unittest.TestCase):
         self.assertEqual(params["uris"],
                          "spotify:episode:512ojhOuo1ktJprKbVcKyQ,"
                          "spotify:episode:4rOoJ6Egrf8K2IrywzwOMk")
+
+
+class SearchIncludeExternalTest(unittest.TestCase):
+
+    def setUp(self):
+        self.sp = Spotify(auth="TOKEN")
+        patcher = mock.patch.object(Spotify, "_internal_call", return_value={})
+        self.call = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_include_external_is_sent_when_set(self):
+        self.sp.search("q", type="episode", include_external="audio")
+        self.assertEqual(self.call.call_args[0][3]["include_external"], "audio")
+
+    def test_not_sent_by_default(self):
+        self.sp.search("q")
+        self.assertEqual(self.call.call_args[0][3],
+                         {"q": "q", "limit": 10, "offset": 0, "type": "track", "market": None})
+
+    def test_positional_arguments_do_not_shift(self):
+        self.sp.search("q", 5, 10, "album", "JP")
+        params = self.call.call_args[0][3]
+        self.assertEqual((params["limit"], params["offset"], params["type"], params["market"]),
+                         (5, 10, "album", "JP"))
+        self.assertNotIn("include_external", params)
