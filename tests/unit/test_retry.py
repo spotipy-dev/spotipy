@@ -151,6 +151,19 @@ class MaxRetryAfterTest(LocalApiTest):
                       str(caught[0].message))
         self.assertEqual(caught[0].filename, __file__)
 
+    def test_default_none_503_long_wait_sleeps_without_warning(self):
+        _Handler.script = [(503, {"Retry-After": "120"}), (200, {})]
+        sp = self.spotify()
+        with mock.patch("time.sleep") as sleep:
+            caught = self.v3(sp.track, "4u7EnebtmKWzUH433cf5Qv")
+        sleep.assert_called_with(120)
+        self.assertEqual(caught, [])
+        # ...and it did not use up the once-per-process key for real 429s.
+        _Handler.script = [(429, {"Retry-After": "120"}), (200, {})]
+        with mock.patch("time.sleep"):
+            caught = self.v3(sp.track, "4u7EnebtmKWzUH433cf5Qv")
+        self.assertEqual(len(caught), 1)
+
     def test_default_none_short_wait_does_not_warn(self):
         _Handler.script = [(429, {"Retry-After": "30"}), (200, {})]
         with mock.patch("time.sleep"):

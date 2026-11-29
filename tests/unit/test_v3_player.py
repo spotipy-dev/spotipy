@@ -41,13 +41,18 @@ class PlayerArgumentsTest(unittest.TestCase):
                         result = getattr(self.sp, name)(*args, **kwargs)
                 self.assertIsNone(result)
                 self.call.assert_not_called()
+                caught = [w for w in caught if issubclass(w.category, SpotipyV3Warning)]
                 self.assertEqual(len(caught), 1)
                 self.assertIs(caught[0].category, SpotipyV3Warning)
                 self.assertIn("spotipy 3.0 raises ValueError", str(caught[0].message))
                 self.assertEqual(caught[0].filename, __file__)
 
     def test_good_arguments_do_not_warn(self):
-        for name, args in [("seek_track", (1000,)), ("repeat", ("off",)),
-                           ("volume", (50,)), ("shuffle", (True,)),
-                           ("start_playback", ())]:
-            self.assertEqual(v3_warnings(getattr(self.sp, name), *args), [], name)
+        for name, args, kwargs in [
+                ("seek_track", (1000,), {}), ("repeat", ("off",), {}),
+                ("volume", (50,), {}), ("volume", (0,), {}), ("volume", (100,), {}),
+                ("shuffle", (True,), {}), ("start_playback", (), {}),
+                ("start_playback", (), {"uris": ["spotify:track:y"]}),
+                ("start_playback", (), {"context_uri": "spotify:album:x"})]:
+            with self.subTest(name, args=args, kwargs=kwargs):
+                self.assertEqual(v3_warnings(getattr(self.sp, name), *args, **kwargs), [])
