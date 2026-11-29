@@ -24,6 +24,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - The 12 alias methods (`playlist_tracks` and the `user_playlist*` aliases), `user_playlist_create`, `user_playlist(user)` without a playlist ID and `user_playlist_remove_specific_occurrences_of_tracks` emit `SpotipyV3Warning` naming the replacement.
 - `SpotifyImplicitGrant(...)`, `util.prompt_for_user_token()` and `get_cached_token()`/`_save_token_info()` on auth managers emit `SpotipyV3Warning`.
 - A `localhost` or non-loopback `http://` redirect URI emits `SpotipyV3Warning` when `SpotifyOAuth`/`SpotifyPKCE` is created (it used to be a log line at login).
+- `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory unless you pass `cache_handler=`.
 - Removed stale warnings: `get_access_token(as_dict=True)` (`as_dict` stays and keeps returning a dict) and `cache_path=`/`username=` on the auth managers.
 
 ### Behaviour changes

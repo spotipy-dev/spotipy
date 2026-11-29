@@ -202,6 +202,8 @@ class SpotifyClientCredentials(SpotifyAuthBase):
             self.cache_handler = cache_handler
         else:
             self.cache_handler = CacheFileHandler()
+        # Only the handler spotipy picked changes in 3.0, not one the user set.
+        self._default_cache_handler = None if cache_handler else self.cache_handler
 
     def get_access_token(self, as_dict=True, check_cache=True):
         """
@@ -221,6 +223,13 @@ class SpotifyClientCredentials(SpotifyAuthBase):
 
         token_info = self._request_access_token()
         token_info = self._add_custom_values_to_token_info(token_info)
+        if self.cache_handler is self._default_cache_handler:
+            _deprecation.warn_once(
+                "client-credentials-file-cache",
+                "SpotifyClientCredentials is writing its token to the cache file "
+                f"{self.cache_handler.cache_path!r}. spotipy 3.0 keeps client-credentials "
+                "tokens in memory instead; to keep a file, pass "
+                "`cache_handler=CacheFileHandler(...)`.")
         self.cache_handler.save_token_to_cache(token_info)
         return token_info if as_dict else token_info["access_token"]
 
