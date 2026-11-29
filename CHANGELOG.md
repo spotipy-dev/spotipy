@@ -16,6 +16,8 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
 
 ### Changed
+- Warnings for Spotify-deprecated endpoints (`audio_features`, `recommendations`, `artist_top_tracks`, `featured_playlists`, ...) stay `DeprecationWarning` and now say "deprecated by Spotify and may stop working; this method remains available in spotipy 3.0".
+- Every spotipy warning now points at your code (correct `stacklevel`) instead of into spotipy.
 
 ### Fixed
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.

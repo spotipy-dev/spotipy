@@ -450,11 +450,7 @@ class Spotify:
                 - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
         """
 
-        warnings.warn(
-            "You're using `artist_top_tracks(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("artist_top_tracks(...)")
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid + "/top-tracks", market=country)
 
@@ -469,11 +465,7 @@ class Spotify:
             Parameters:
                 - artist_id - the artist ID, URI or URL
         """
-        warnings.warn(
-            "You're using `artist_related_artists(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning
-        )
+        _deprecation.warn_spotify_deprecated("artist_related_artists(...)")
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid + "/related-artists")
 
@@ -634,7 +626,7 @@ class Spotify:
                 - markets - A list of ISO 3166-1 alpha-2 country codes. Search all country markets by default.
                 - total - the total number of results to return across multiple markets and types.
         """
-        warnings.warn(
+        _deprecation.warn(
             "Searching multiple markets is an experimental feature. "
             "Please be aware that this method's inputs and outputs can change in the future.",
             UserWarning,
@@ -645,7 +637,7 @@ class Spotify:
         if not (isinstance(markets, list) or isinstance(markets, tuple)):
             markets = []
 
-        warnings.warn(
+        _deprecation.warn(
             "Searching multiple markets is poorly performing.",
             UserWarning,
         )
@@ -657,11 +649,7 @@ class Spotify:
             Parameters:
                 - user - the id of the usr
         """
-        warnings.warn(
-            "You're using `user(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("user(...)")
         return self._get("users/" + user)
 
     def current_user_playlists(self, limit=50, offset=0):
@@ -841,12 +829,9 @@ class Spotify:
                 - limit  - the number of items to return
                 - offset - the index of the first item to return
         """
-        warnings.warn(
-            "You're using `user_playlists(...)`, "
-            "which is marked as deprecated by Spotify. Use "
-            "current_user_playlists(...) instead.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated(
+            "user_playlists(...)",
+            "For the current user's playlists, use `current_user_playlists(...)`.")
         return self._get(
             f"users/{user}/playlists", limit=limit, offset=offset
         )
@@ -1339,14 +1324,10 @@ class Spotify:
                 if they follow the playlist. Maximum: 5 ids.
 
         """
-        warnings.warn(
-            "You're using `playlist_is_following(..., user_ids=...)`, "
-            "which is marked as deprecated by Spotify. To check whether the "
-            "current user follows a playlist, use "
-            "`current_user_saved_items(['spotify:playlist:<id>'])` instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        _deprecation.warn_spotify_deprecated(
+            "playlist_is_following(..., user_ids=...)",
+            "To check whether the current user follows a playlist, use "
+            "`current_user_saved_items(['spotify:playlist:<id>'])`.")
 
         endpoint = f"playlists/{playlist_id}/followers/contains?ids={','.join(user_ids)}"
         return self._get(endpoint)
@@ -1717,11 +1698,7 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `featured_playlists(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("featured_playlists(...)")
         return self._get(
             "browse/featured-playlists",
             locale=locale,
@@ -1744,11 +1721,7 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `new_release(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("new_releases(...)")
         return self._get(
             "browse/new-releases", country=country, limit=limit, offset=offset
         )
@@ -1764,11 +1737,7 @@ class Spotify:
                   language code and an ISO 3166-1 alpha-2 country code, joined
                   by an underscore.
         """
-        warnings.warn(
-            "You're using `category(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("category(...)")
         return self._get(
             "browse/categories/" + category_id,
             country=country,
@@ -1791,11 +1760,7 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `categories(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("categories(...)")
         return self._get(
             "browse/categories",
             country=country,
@@ -1824,11 +1789,7 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `category_playlists(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("category_playlists(...)")
         return self._get(
             "browse/categories/" + category_id + "/playlists",
             country=country,
@@ -1869,11 +1830,7 @@ class Spotify:
                     attributes listed in the documentation, these values
                     provide filters and targeting on results.
         """
-        warnings.warn(
-            "You're using `recommendations(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("recommendations(...)")
 
         params = dict(limit=limit)
         if seed_artists:
@@ -1917,11 +1874,7 @@ class Spotify:
             .. deprecated::
             This endpoint has been removed by Spotify and is no longer available.
         """
-        warnings.warn(
-            "You're using `recommendation_genre_seeds(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("recommendation_genre_seeds(...)")
         return self._get("recommendations/available-genre-seeds")
 
     def audio_analysis(self, track_id):
@@ -1933,11 +1886,7 @@ class Spotify:
             Parameters:
                 - track_id - a track URI, URL or ID
         """
-        warnings.warn(
-            "You're using `audio_analysis(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("audio_analysis(...)")
         trid = self._get_id("track", track_id)
         return self._get("audio-analysis/" + trid)
 
@@ -1950,11 +1899,7 @@ class Spotify:
             Parameters:
                 - tracks - a list of track URIs, URLs or IDs, maximum: 100 ids
         """
-        warnings.warn(
-            "You're using `audio_features(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("audio_features(...)")
 
         if isinstance(tracks, str):
             trackid = self._get_id("track", tracks)
@@ -2228,9 +2173,9 @@ class Spotify:
     def _search_multiple_markets(self, q, limit, offset, type, markets, total):
         if total and limit > total:
             limit = total
-            warnings.warn(f"limit was auto-adjusted to equal {total} "
-                          f"as it must not be higher than total",
-                          UserWarning)
+            _deprecation.warn(f"limit was auto-adjusted to equal {total} "
+                              f"as it must not be higher than total",
+                              UserWarning)
 
         results = defaultdict(dict)
         item_types = [item_type + "s" for item_type in type.split(",")]

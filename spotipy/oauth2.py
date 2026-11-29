@@ -20,6 +20,7 @@ from urllib.parse import parse_qsl, urlparse
 
 import requests
 
+from spotipy import _deprecation
 from spotipy._redact import redact
 from spotipy.cache_handler import CacheFileHandler, CacheHandler
 from spotipy.exceptions import SpotifyOauthError, SpotifyStateError
@@ -317,8 +318,9 @@ class SpotifyOAuth(SpotifyAuthBase):
                           DeprecationWarning
                           )
             if cache_handler:
-                warnings.warn("A cache_handler has been specified along with a cache_path or " +
-                              "username. The cache_path and username arguments will be ignored.")
+                _deprecation.warn("A cache_handler has been specified along with a cache_path "
+                                  "or username. The cache_path and username arguments will "
+                                  "be ignored.", UserWarning)
         if cache_handler:
             assert issubclass(cache_handler.__class__, CacheHandler), \
                 "cache_handler must be a subclass of CacheHandler: " + str(type(cache_handler)) \
@@ -673,8 +675,9 @@ class SpotifyPKCE(SpotifyAuthBase):
                           DeprecationWarning
                           )
             if cache_handler:
-                warnings.warn("A cache_handler has been specified along with a cache_path or " +
-                              "username. The cache_path and username arguments will be ignored.")
+                _deprecation.warn("A cache_handler has been specified along with a cache_path "
+                                  "or username. The cache_path and username arguments will "
+                                  "be ignored.", UserWarning)
         if cache_handler:
             assert issubclass(type(cache_handler), CacheHandler), \
                 "type(cache_handler): " + str(type(cache_handler)) + " != " + str(CacheHandler)
@@ -1059,8 +1062,9 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
                           DeprecationWarning
                           )
             if cache_handler:
-                warnings.warn("A cache_handler has been specified along with a cache_path or " +
-                              "username. The cache_path and username arguments will be ignored.")
+                _deprecation.warn("A cache_handler has been specified along with a cache_path "
+                                  "or username. The cache_path and username arguments will "
+                                  "be ignored.", UserWarning)
         if cache_handler:
             assert issubclass(type(cache_handler), CacheHandler), \
                 "type(cache_handler): " + str(type(cache_handler)) + " != " + str(CacheHandler)

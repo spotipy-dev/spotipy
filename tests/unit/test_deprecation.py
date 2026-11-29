@@ -1,3 +1,5 @@
+import sys
+import types
 import unittest
 import warnings
 
@@ -54,3 +56,52 @@ class HelperTest(unittest.TestCase):
         self.assertIs(caught[0].category, DeprecationWarning)
         self.assertIn("deprecated by Spotify and may stop working; this method "
                       "remains available in spotipy 3.0", str(caught[0].message))
+
+
+class StacklevelThroughInternalLayersTest(unittest.TestCase):
+    """The warning must point at the caller however many spotipy frames sit between."""
+
+    SOURCE = (
+        "from spotipy import _deprecation\n"
+        "def direct():\n"
+        "    _deprecation.warn('x')\n"
+        "def one(): \n"
+        "    direct()\n"
+        "def two():\n"
+        "    one()\n"
+        "def removed_one():\n"
+        "    _deprecation.warn_removed('`a`', '`b`')\n"
+        "def removed_two():\n"
+        "    removed_one()\n"
+    )
+
+    def setUp(self):
+        name = "spotipy._fake_layer"
+        module = types.ModuleType(name)
+        sys.modules[name] = module
+        self.addCleanup(sys.modules.pop, name, None)
+        exec(compile(self.SOURCE, "<fake_layer>", "exec"), module.__dict__)
+        self.layer = module
+
+    def _check(self, func):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            func()
+            line = sys._getframe().f_lineno - 1
+        self.assertEqual(len(caught), 1)
+        self.assertEqual(caught[0].filename, __file__)
+        self.assertEqual(caught[0].lineno, line)
+        return caught[0]
+
+    def test_direct_call(self):
+        self._check(self.layer.direct)
+
+    def test_one_internal_layer(self):
+        self._check(self.layer.one)
+
+    def test_two_internal_layers(self):
+        self._check(self.layer.two)
+
+    def test_warn_removed_through_two_layers(self):
+        w = self._check(self.layer.removed_two)
+        self.assertIs(w.category, spotipy.SpotipyV3Warning)
