@@ -8,6 +8,7 @@ import unittest
 import unittest.mock as mock
 import webbrowser
 
+from spotipy import SpotipyV3Warning
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.exceptions import SpotifyOauthError
 from spotipy.oauth2 import (DEFAULT_REDIRECT_URI, RequestHandler,
@@ -53,7 +54,7 @@ class DefaultRedirectUriTest(unittest.TestCase):
                 self.assertEqual(make().redirect_uri, "")  # 2.26: kept as is
 
     def test_implicit_grant_still_requires_one(self):
-        with self.assertRaises(SpotifyOauthError):
+        with self.assertRaises(SpotifyOauthError), self.assertWarns(SpotipyV3Warning):
             SpotifyImplicitGrant("id", cache_handler=MemoryCacheHandler())
 
 
@@ -213,8 +214,10 @@ class LocalLoginTest(unittest.TestCase):
                     self.run_login(manager, server)  # run_login asserts server.closed
 
     def test_implicit_grant_log_lines_mask_the_state(self):
-        manager = SpotifyImplicitGrant("id", "http://127.0.0.1:8080/callback",
-                                       state="SECRETSTATE", cache_handler=MemoryCacheHandler())
+        with self.assertWarns(SpotipyV3Warning):
+            manager = SpotifyImplicitGrant("id", "http://127.0.0.1:8080/callback",
+                                           state="SECRETSTATE",
+                                           cache_handler=MemoryCacheHandler())
         for opener in (mock.Mock(), mock.Mock(side_effect=webbrowser.Error)):
             with mock.patch("spotipy.oauth2.webbrowser.open", opener), \
                     self.assertLogs("spotipy.oauth2", level="INFO") as logs:

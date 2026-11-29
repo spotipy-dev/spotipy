@@ -41,8 +41,9 @@ class RedirectUriTest(unittest.TestCase):
                 self.assertEqual(v3_warnings(make), [], uri)
 
     def test_no_more_log_lines_at_login(self):
-        oauth = SpotifyOAuth("id", "secret", "http://example.com/cb", open_browser=False,
-                             cache_handler=MemoryCacheHandler())
+        with self.assertWarns(SpotipyV3Warning):
+            oauth = SpotifyOAuth("id", "secret", "http://example.com/cb", open_browser=False,
+                                 cache_handler=MemoryCacheHandler())
         with mock.patch.object(SpotifyOAuth, "_get_auth_response_interactive",
                                return_value="code"), \
                 mock.patch("spotipy.oauth2.logger.warning") as log:

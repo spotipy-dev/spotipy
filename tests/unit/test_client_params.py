@@ -2,7 +2,7 @@ import unittest
 import unittest.mock as mock
 import warnings
 
-from spotipy import Spotify
+from spotipy import Spotify, SpotipyV3Warning
 from spotipy.exceptions import SpotifyException
 
 ARTIST = "0OdUWJ0sBjDrqHygGUXeCF"
@@ -20,7 +20,8 @@ class WireParamsTest(unittest.TestCase):
         return self.call.call_args[0][3]
 
     def test_artist_albums_sends_market_not_country(self):
-        self.sp.artist_albums(ARTIST, country="JP")
+        with self.assertWarns(SpotipyV3Warning):
+            self.sp.artist_albums(ARTIST, country="JP")
         self.assertEqual(self.params().get("market"), "JP")
         self.assertNotIn("country", self.params())
 
@@ -36,7 +37,7 @@ class WireParamsTest(unittest.TestCase):
         self.assertNotIn("country", self.params())
 
     def test_artist_top_tracks_custom_country(self):
-        with warnings.catch_warnings():
+        with self.assertWarns(SpotipyV3Warning), warnings.catch_warnings():
             warnings.simplefilter("ignore", DeprecationWarning)
             self.sp.artist_top_tracks(ARTIST, country="JP")
         self.assertEqual(self.params().get("market"), "JP")

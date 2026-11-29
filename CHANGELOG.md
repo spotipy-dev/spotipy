@@ -26,7 +26,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - The local login server wakes up every second, so Ctrl+C works on Windows (#957), and it keeps waiting through stray requests such as `/favicon.ico`.
 - The local login server drops a silent connection after 5 s instead of blocking on it. `SpotifyImplicitGrant` masks `state` in its log lines. The port-in-use hint never suggests a port above 65535. An empty `SPOTIPY_REDIRECT_URI` is not replaced by the default redirect URI.
 - Warnings for Spotify-deprecated endpoints (`audio_features`, `recommendations`, `artist_top_tracks`, `featured_playlists`, ...) stay `DeprecationWarning` and now say "deprecated by Spotify and may stop working; this method remains available in spotipy 3.0".
-- Every spotipy warning now points at your code (correct `stacklevel`) instead of into spotipy.
+- Every warning spotipy raises itself (`SpotipyV3Warning`, and the deprecated-by-Spotify `DeprecationWarning`) now points at your code (correct `stacklevel`) instead of into spotipy.
 - `Spotify(client_credentials_manager=...)` and `Spotify(oauth_manager=...)` emit `SpotipyV3Warning`: use `auth_manager=`.
 - `country=` on `artist_albums()`/`artist_top_tracks()` and `artist_albums(album_type=...)` emit `SpotipyV3Warning`.
 - The 12 alias methods (`playlist_tracks` and the `user_playlist*` aliases), `user_playlist_create`, `user_playlist(user)` without a playlist ID and `user_playlist_remove_specific_occurrences_of_tracks` emit `SpotipyV3Warning` naming the replacement.
