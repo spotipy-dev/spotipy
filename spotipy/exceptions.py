@@ -41,3 +41,11 @@ class SpotifyStateError(SpotifyOauthError):
         if not message:
             message = f"Expected {local_state} but received {remote_state}"
         super().__init__(message, error, error_description, *args, **kwargs)
+
+
+class SpotipyV3Warning(FutureWarning):
+    """Something your code does changes or is removed in spotipy 3.0.
+
+    Shown by default. The message names what to use instead. Pin
+    ``spotipy<3`` to stay on 2.x.
+    """
