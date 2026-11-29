@@ -51,6 +51,14 @@ Sort them automatically with:
 
     isort .
 
+### Reporting issues with an AI assistant
+
+If an AI assistant helped you find or write up a problem:
+- Search the existing issues and the quirks registry first; the problem may already be known.
+- A human must read the report, re-run the reproduction and confirm it before filing.
+- Say in the issue that it was AI-assisted.
+- File one problem per issue.
+
 ### Changelog
 
 Don't forget to add a short description of your change in the [CHANGELOG](CHANGELOG.md)
