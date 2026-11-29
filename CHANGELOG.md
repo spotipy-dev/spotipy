@@ -12,6 +12,7 @@ Add your changes below.
 Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
 
 ### Added
+- `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
 
@@ -19,6 +20,10 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - Warnings for Spotify-deprecated endpoints (`audio_features`, `recommendations`, `artist_top_tracks`, `featured_playlists`, ...) stay `DeprecationWarning` and now say "deprecated by Spotify and may stop working; this method remains available in spotipy 3.0".
 - Every spotipy warning now points at your code (correct `stacklevel`) instead of into spotipy.
 - `Spotify(client_credentials_manager=...)` and `Spotify(oauth_manager=...)` emit `SpotipyV3Warning`: use `auth_manager=`.
+- `country=` on `artist_albums()`/`artist_top_tracks()` and `artist_albums(album_type=...)` emit `SpotipyV3Warning`.
+
+### Behaviour changes
+- `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.
 
 ### Fixed
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.

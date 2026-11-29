@@ -18,6 +18,16 @@ from spotipy.util import REQUESTS_SESSION, Retry
 logger = logging.getLogger(__name__)
 
 
+def _country_to_market(method, country, market):
+    """Map the deprecated ``country=`` onto ``market=`` (spotipy 3.0 removes it)."""
+    if country is None:
+        return market
+    if market is not None:
+        raise TypeError(f"{method}() got both country= and market=; pass only market=")
+    _deprecation.warn_removed(f"{method}(country=...)", f"{method}(market=...)")
+    return country
+
+
 class Spotify:
     """
         Example usage::
@@ -409,55 +419,53 @@ class Spotify:
         return self._get("artists/?ids=" + ",".join(tlist))
 
     def artist_albums(
-        self, artist_id, album_type=None, include_groups=None, country=None, limit=10, offset=0
+        self, artist_id, album_type=None, include_groups=None, country=None, limit=10, offset=0,
+        market=None
     ):
         """ Get Spotify catalog information about an artist's albums
 
-            .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `artist_albums(..., include_groups='...')` instead.
-
             Parameters:
                 - artist_id - the artist ID, URI or URL
+                - album_type - deprecated, removed in spotipy 3.0: use ``include_groups``.
                 - include_groups - the types of items to return. One or more of 'album', 'single',
                                    'appears_on', 'compilation'. If multiple types are desired,
                                    pass in a comma separated string; e.g., 'album,single'.
-                - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
+                - country - deprecated, removed in spotipy 3.0: use ``market``.
                 - limit  - the number of albums to return
                 - offset - the index of the first album to return
+                - market - an ISO 3166-1 alpha-2 country code or the string from_token.
         """
 
         if album_type:
-            warnings.warn(
-                "You're using `artist_albums(..., album_type='...')` which will be removed in "
-                "future versions. Please adjust your code accordingly by using "
-                "`artist_albums(..., include_groups='...')` instead.",
-                DeprecationWarning,
-            )
+            _deprecation.warn_removed("artist_albums(album_type=...)",
+                                      "artist_albums(include_groups=...)")
             include_groups = include_groups or album_type
+        market = _country_to_market("artist_albums", country, market)
 
         trid = self._get_id("artist", artist_id)
-        # Spotify only knows `market`; `country` was silently ignored.
         return self._get(
             "artists/" + trid + "/albums",
             include_groups=include_groups,
-            market=country,
+            market=market,
             limit=limit,
             offset=offset,
         )
 
-    def artist_top_tracks(self, artist_id, country="US"):
+    def artist_top_tracks(self, artist_id, country=None, market=None):
         """ Get Spotify catalog information about an artist's top 10 tracks
             by country.
 
             Parameters:
                 - artist_id - the artist ID, URI or URL
-                - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
+                - country - deprecated, removed in spotipy 3.0: use ``market``.
+                - market - an ISO 3166-1 alpha-2 country code or the string
+                           from_token. Default: ``US``.
         """
 
         _deprecation.warn_spotify_deprecated("artist_top_tracks(...)")
+        market = _country_to_market("artist_top_tracks", country, market)
         trid = self._get_id("artist", artist_id)
-        return self._get("artists/" + trid + "/top-tracks", market=country)
+        return self._get("artists/" + trid + "/top-tracks", market=market or "US")
 
     def artist_related_artists(self, artist_id):
         """ Get Spotify catalog information about artists similar to an
