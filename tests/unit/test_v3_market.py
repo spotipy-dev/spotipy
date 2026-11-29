@@ -56,6 +56,10 @@ class MarketParameterTest(unittest.TestCase):
         self.assertEqual(v3_warnings(self.sp.artist_top_tracks, ARTIST), [])
         self.assertEqual(self.params()["market"], "US")
 
+    def test_artist_top_tracks_country_none_is_still_us(self):
+        self.assertEqual(v3_warnings(self.sp.artist_top_tracks, ARTIST, country=None), [])
+        self.assertEqual(self.params()["market"], "US")
+
     def test_artist_top_tracks_positional_country_warns(self):
         caught = v3_warnings(self.sp.artist_top_tracks, ARTIST, "JP")
         self.assertEqual(len(caught), 1)

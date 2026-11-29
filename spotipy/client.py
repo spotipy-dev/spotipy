@@ -703,7 +703,7 @@ class Spotify:
         """ Get full details of the tracks of a playlist.
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_items(playlist_id, ..., additional_types=('track',))` instead.
 
             Parameters:
@@ -779,8 +779,9 @@ class Spotify:
         """ Gets a single playlist of a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `playlist(playlist_id)` instead.
+            Removed in spotipy 3.0. Use
+            `playlist(playlist_id)` instead. Calling it without a ``playlist_id`` (the
+            starred playlist, which Spotify removed) is also removed in spotipy 3.0.
 
             Parameters:
                 - user - the id of the user
@@ -808,7 +809,7 @@ class Spotify:
         """ Get full details of the tracks of a playlist owned by a user.
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_items(playlist_id, additional_types=('track',))` instead.
 
             Parameters:
@@ -848,6 +849,10 @@ class Spotify:
 
     def user_playlist_create(self, user, name, public=True, collaborative=False, description=""):
         """ Creates a playlist for a user
+
+            .. deprecated::
+            Removed in spotipy 3.0 (Spotify removed its endpoint). Use
+            `current_user_playlist_create(...)` instead.
 
             Parameters:
                 - user - the id of the user
@@ -899,7 +904,7 @@ class Spotify:
             Changes a playlist's name and/or public/private state
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_change_details(playlist_id, ...)` instead.
 
             Parameters:
@@ -922,7 +927,7 @@ class Spotify:
             Unfollows (deletes) a playlist for a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `current_user_unfollow_playlist(playlist_id)` instead.
 
             Parameters:
@@ -941,7 +946,7 @@ class Spotify:
             Adds tracks to a playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_add_items(playlist_id, tracks)` instead.
 
             Parameters:
@@ -964,7 +969,7 @@ class Spotify:
             Adds episodes to a playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_add_items(playlist_id, episodes)` instead.
 
             Parameters:
@@ -985,7 +990,7 @@ class Spotify:
             Replace all tracks in a playlist for a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_replace_items(playlist_id, tracks)` instead.
 
             Parameters:
@@ -1011,7 +1016,7 @@ class Spotify:
             Reorder tracks in a playlist from a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_reorder_items(playlist_id, ...)` instead.
 
             Parameters:
@@ -1038,7 +1043,7 @@ class Spotify:
             Removes all occurrences of the given tracks from the given playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_remove_all_occurrences_of_items(playlist_id, tracks)` instead.
 
             Parameters:
@@ -1062,7 +1067,8 @@ class Spotify:
             Removes specific occurrences of the given tracks from the given playlist
 
             .. deprecated::
-            This endpoint has been removed by Spotify and is no longer available.
+            Removed in spotipy 3.0 (Spotify removed its endpoint). Use
+            `playlist_remove_specific_occurrences_of_items(playlist_id, items)` instead.
 
             Parameters:
                 - user - the id of the user
@@ -1100,7 +1106,7 @@ class Spotify:
             Add the current authenticated user as a follower of a playlist.
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `current_user_follow_playlist(playlist_id)` instead.
 
             Parameters:
@@ -1119,7 +1125,7 @@ class Spotify:
             Check to see if the given users are following the given playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_is_following(playlist_id, user_ids)` instead.
 
             Parameters:
