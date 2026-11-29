@@ -11,6 +11,7 @@ import base64
 import html
 import logging
 import os
+import secrets
 import time
 import urllib.parse as urllibparse
 import webbrowser
@@ -79,6 +80,15 @@ class SpotifyAuthBase:
 
     def _normalize_scope(self, scope):
         return normalize_scope(scope)
+
+    def _login_state(self):
+        """The ``state`` for a login spotipy runs itself (local server or paste).
+
+        The user's own ``state`` if they gave one, else a fresh random one, so
+        the redirect can't be forged (CSRF). Web apps that build the authorize
+        URL themselves and call ``get_access_token(code=...)`` never get here.
+        """
+        return self.state if self.state is not None else secrets.token_urlsafe(16)
 
     @property
     def client_id(self):
@@ -407,8 +417,8 @@ class SpotifyOAuth(SpotifyAuthBase):
     def _make_authorization_headers(self):
         return _make_authorization_headers(self.client_id, self.client_secret)
 
-    def _open_auth_url(self):
-        auth_url = self.get_authorize_url()
+    def _open_auth_url(self, state=None):
+        auth_url = self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {auth_url} in your browser")
@@ -416,30 +426,32 @@ class SpotifyOAuth(SpotifyAuthBase):
             logger.error(f"Please navigate here: {auth_url}")
 
     def _get_auth_response_interactive(self, open_browser=False):
+        expected_state = self._login_state()
         if open_browser:
-            self._open_auth_url()
+            self._open_auth_url(expected_state)
             prompt = "Enter the URL you were redirected to: "
         else:
-            url = self.get_authorize_url()
+            url = self.get_authorize_url(expected_state)
             prompt = (
                 f"Go to the following URL: {url}\n"
                 "Enter the URL you were redirected to: "
             )
         response = self._get_user_input(prompt)
         state, code = SpotifyOAuth.parse_auth_response_url(response)
-        if self.state is not None and self.state != state:
-            raise SpotifyStateError(self.state, state)
+        if state != expected_state:
+            raise SpotifyStateError(expected_state, state)
         return code
 
     def _get_auth_response_local_server(self, redirect_port):
+        expected_state = self._login_state()
         server = start_local_http_server(redirect_port)
-        self._open_auth_url()
+        self._open_auth_url(expected_state)
         server.handle_request()
 
         if server.error is not None:
             raise server.error
-        elif self.state is not None and server.state != self.state:
-            raise SpotifyStateError(self.state, server.state)
+        elif server.state != expected_state:
+            raise SpotifyStateError(expected_state, server.state)
         elif server.auth_code is not None:
             return server.auth_code
         else:
@@ -751,32 +763,34 @@ class SpotifyPKCE(SpotifyAuthBase):
         return self._get_auth_response_interactive(open_browser=open_browser)
 
     def _get_auth_response_local_server(self, redirect_port):
+        expected_state = self._login_state()
         server = start_local_http_server(redirect_port)
-        self._open_auth_url()
+        self._open_auth_url(expected_state)
         server.handle_request()
 
-        if self.state is not None and server.state != self.state:
-            raise SpotifyStateError(self.state, server.state)
+        if server.error is not None:
+            raise SpotifyOauthError(f"Received error from OAuth server: {server.error}")
+        if server.state != expected_state:
+            raise SpotifyStateError(expected_state, server.state)
 
         if server.auth_code is not None:
             return server.auth_code
-        elif server.error is not None:
-            raise SpotifyOauthError(f"Received error from OAuth server: {server.error}")
         else:
             raise SpotifyOauthError("Server listening on localhost has not been accessed")
 
     def _get_auth_response_interactive(self, open_browser=False):
+        expected_state = self._login_state()
         if open_browser or self.open_browser:
-            self._open_auth_url()
+            self._open_auth_url(expected_state)
             prompt = "Enter the URL you were redirected to: "
         else:
-            url = self.get_authorize_url()
+            url = self.get_authorize_url(expected_state)
             prompt = (f"Go to the following URL: {url}\n"
                       f"Enter the URL you were redirected to: ")
         response = self._get_user_input(prompt)
         state, code = self.parse_auth_response_url(response)
-        if self.state is not None and self.state != state:
-            raise SpotifyStateError(self.state, state)
+        if state != expected_state:
+            raise SpotifyStateError(expected_state, state)
         return code
 
     def get_authorization_code(self, response=None):
@@ -1226,4 +1240,5 @@ def start_local_http_server(port, handler=RequestHandler):
     server.auth_code = None
     server.auth_token_form = None
     server.error = None
+    server.state = None
     return server

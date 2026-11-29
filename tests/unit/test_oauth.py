@@ -192,15 +192,20 @@ class TestSpotifyOAuthGetAuthorizeUrl(unittest.TestCase):
 
 class TestSpotifyOAuthGetAuthResponseInteractive(unittest.TestCase):
 
+    @patch('spotipy.oauth2.secrets.token_urlsafe', return_value="generated")
     @patch('spotipy.oauth2.webbrowser')
     @patch(
         'spotipy.oauth2.SpotifyOAuth._get_user_input',
-        return_value="redir.io?code=abcde"
+        return_value="redir.io?code=abcde&state=generated"
     )
-    def test_get_auth_response_without_state(self, webbrowser_mock, get_user_input_mock):
+    def test_get_auth_response_without_state(self, get_user_input_mock, webbrowser_mock,
+                                             token_mock):
+        # No state given: spotipy generates one for its own login and checks it.
         oauth = SpotifyOAuth("CLID", "CLISEC", "redir.io")
         code = oauth.get_auth_response()
         self.assertEqual(code, "abcde")
+        self.assertIn("state=generated", webbrowser_mock.open.call_args[0][0])
+        self.assertIsNone(oauth.state)
 
     @patch('spotipy.oauth2.webbrowser')
     @patch(

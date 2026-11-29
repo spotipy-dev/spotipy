@@ -12,6 +12,7 @@ Add your changes below.
 Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
 
 ### Added
+- When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state`. Web apps that call `get_access_token(code=...)` are unaffected.
 - `Spotify(max_retry_after=...)`: raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping when Spotify's `Retry-After` is longer. The default, `None`, keeps sleeping as before.
 - `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
