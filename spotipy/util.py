@@ -179,9 +179,10 @@ class Retry(urllib3.Retry):
     def sleep_for_retry(self, response):
         retry_after = self.get_retry_after(response)
         if retry_after is not None:
-            if self.max_retry_after is not None and retry_after > self.max_retry_after:
+            if (self.max_retry_after is not None and retry_after > self.max_retry_after
+                    and response.status == 429):
                 raise SpotifyRateLimitError(
-                    429, -1,
+                    response.status, -1,
                     f"Spotify asked to wait {retry_after:g} s (Retry-After), more than "
                     f"max_retry_after={self.max_retry_after:g} s. Sleep and try again "
                     "later, or stop.",

@@ -68,6 +68,31 @@ class FiveHundredRetryTest(LocalApiTest):
         self.assertIn("retries 5xx errors for GET only", str(caught[0].message))
         self.assertEqual(caught[0].filename, __file__)
 
+    def test_put_and_delete_retry_on_5xx_warn(self):
+        for method, call in [("PUT", lambda sp: sp._put("me/player/pause")),
+                             ("DELETE", lambda sp: sp._delete("me/playlists/x"))]:
+            with self.subTest(method):
+                _deprecation._warned_keys.clear()
+                _Handler.script, _Handler.seen = [(503, {}), (200, {})], []
+                caught = self.v3(call, self.spotify())
+                self.assertEqual(_Handler.seen, [method] * 2)
+                self.assertEqual(len(caught), 1)
+                self.assertIn("retries 5xx errors for GET only", str(caught[0].message))
+                self.assertIn(f"retried a {method} request", str(caught[0].message))
+
+    def test_post_5xx_that_exhausts_retries_does_not_warn(self):
+        # No retry is left to happen, so there is nothing to warn about.
+        _Handler.script = [(500, {})] * 10
+        sp = self.spotify(retries=0)
+        caught = []
+        with warnings.catch_warnings(record=True) as record:
+            warnings.simplefilter("always")
+            with self.assertRaises(SpotifyException):
+                sp._post("me/playlists", payload={})
+            caught = [w for w in record if issubclass(w.category, SpotipyV3Warning)]
+        self.assertEqual(caught, [])
+        self.assertEqual(_Handler.seen, ["POST"])
+
     def test_get_retry_on_5xx_does_not_warn(self):
         _Handler.script = [(500, {}), (200, {})]
         self.assertEqual(self.v3(self.spotify().track, "4u7EnebtmKWzUH433cf5Qv"), [])
@@ -76,6 +101,7 @@ class FiveHundredRetryTest(LocalApiTest):
     def test_429_retry_on_post_does_not_warn(self):
         _Handler.script = [(429, {"Retry-After": "0"}), (200, {})]
         self.assertEqual(self.v3(self.spotify()._post, "me/playlists", payload={}), [])
+        self.assertEqual(_Handler.seen, ["POST", "POST"])
 
 
 class MaxRetryAfterTest(LocalApiTest):
@@ -90,6 +116,15 @@ class MaxRetryAfterTest(LocalApiTest):
         self.assertEqual((error.http_status, error.retry_after), (429, 120))
         self.assertIn("max_retry_after=60", str(error))
         self.assertEqual(_Handler.seen, ["GET"])  # no sleep, no second request
+
+    def test_long_retry_after_on_a_503_sleeps_instead_of_raising(self):
+        # Only a 429 means "rate limited"; a 503 keeps the 2.x behaviour.
+        _Handler.script = [(503, {"Retry-After": "120"}), (200, {})]
+        sp = self.spotify(max_retry_after=60)
+        with mock.patch("time.sleep") as sleep:
+            sp.track("4u7EnebtmKWzUH433cf5Qv")
+        sleep.assert_called_with(120)
+        self.assertEqual(_Handler.seen, ["GET", "GET"])
 
     def test_short_retry_after_is_slept_through(self):
         _Handler.script = [(429, {"Retry-After": "1"}), (200, {})]
