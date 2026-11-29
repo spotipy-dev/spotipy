@@ -59,7 +59,10 @@ class AuthManagerWarningsTest(unittest.TestCase):
         caught = v3_warnings(SpotifyImplicitGrant, "id", "http://127.0.0.1:8080",
                              cache_handler=MemoryCacheHandler())
         self.assertEqual(len(caught), 1)
-        self.assertIn("use `SpotifyPKCE`", str(caught[0].message))
+        self.assertEqual(
+            str(caught[0].message),
+            "`SpotifyImplicitGrant` is removed in spotipy 3.0 (Spotify removed the "
+            "implicit grant flow); use `SpotifyPKCE` instead.")
         self.assertEqual(caught[0].filename, __file__)
 
     def test_prompt_for_user_token_warns(self):

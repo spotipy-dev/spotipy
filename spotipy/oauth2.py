@@ -998,9 +998,9 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
                     (will set `cache_path` to `.cache-{username}`)
         * show_dialog: Interpreted as boolean
         """
-        _deprecation.warn_removed(
-            "`SpotifyImplicitGrant` (Spotify no longer supports the implicit grant flow)",
-            "`SpotifyPKCE`; see help(SpotifyImplicitGrant) for the switch")
+        _deprecation.warn(
+            "`SpotifyImplicitGrant` is removed in spotipy 3.0 (Spotify removed the "
+            "implicit grant flow); use `SpotifyPKCE` instead.")
 
         self.client_id = client_id
         self.redirect_uri = redirect_uri
