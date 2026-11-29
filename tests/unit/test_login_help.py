@@ -6,11 +6,12 @@ import socket
 import time
 import unittest
 import unittest.mock as mock
+import webbrowser
 
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.exceptions import SpotifyOauthError
-from spotipy.oauth2 import (DEFAULT_REDIRECT_URI, SpotifyImplicitGrant,
-                            SpotifyOAuth, SpotifyPKCE)
+from spotipy.oauth2 import (DEFAULT_REDIRECT_URI, RequestHandler,
+                            SpotifyImplicitGrant, SpotifyOAuth, SpotifyPKCE)
 
 
 def _oauth(**kwargs):
@@ -44,6 +45,12 @@ class DefaultRedirectUriTest(unittest.TestCase):
         for make in (_oauth, _pkce):
             self.assertEqual(make(redirect_uri="https://example.com/cb").redirect_uri,
                              "https://example.com/cb")
+
+    def test_empty_env_var_is_not_replaced_by_the_default(self):
+        os.environ["SPOTIPY_REDIRECT_URI"] = ""
+        for make in (_oauth, _pkce):
+            with self.subTest(make.__name__):
+                self.assertEqual(make().redirect_uri, "")  # 2.26: kept as is
 
     def test_implicit_grant_still_requires_one(self):
         with self.assertRaises(SpotifyOauthError):
@@ -178,6 +185,41 @@ class LocalLoginTest(unittest.TestCase):
         with self.assertRaises(OSError) as raised:
             manager._get_auth_response_local_server(port)
         self.assertIn("redirect_uri=", str(raised.exception))
+
+    def test_port_in_use_never_suggests_a_port_above_65535(self):
+        busy = OSError(errno.EADDRINUSE, "Address already in use")
+        manager = SpotifyOAuth("id", "secret", "http://127.0.0.1:65535/callback",
+                               cache_handler=MemoryCacheHandler())
+        with mock.patch("spotipy.oauth2.start_local_http_server", side_effect=busy):
+            with self.assertRaises(OSError) as raised:
+                manager._get_auth_response_local_server(65535)
+        message = str(raised.exception)
+        self.assertNotIn("65536", message)
+        self.assertIn("http://127.0.0.1:65534/callback", message)
+
+    def test_request_handler_has_a_socket_timeout(self):
+        # a silent pre-connect must not block the 1 s polling loop
+        self.assertEqual(RequestHandler.timeout, 5)
+
+    def test_ctrl_c_closes_the_server(self):
+        class Interrupted(ScriptedServer):
+            def handle_request(self):
+                raise KeyboardInterrupt
+
+        for manager in self.managers():
+            with self.subTest(type(manager).__name__):
+                server = Interrupted([])
+                with self.assertRaises(KeyboardInterrupt):
+                    self.run_login(manager, server)  # run_login asserts server.closed
+
+    def test_implicit_grant_log_lines_mask_the_state(self):
+        manager = SpotifyImplicitGrant("id", "http://127.0.0.1:8080/callback",
+                                       state="SECRETSTATE", cache_handler=MemoryCacheHandler())
+        for opener in (mock.Mock(), mock.Mock(side_effect=webbrowser.Error)):
+            with mock.patch("spotipy.oauth2.webbrowser.open", opener), \
+                    self.assertLogs("spotipy.oauth2", level="INFO") as logs:
+                manager._open_auth_url("SECRETSTATE")
+            self.assertNotIn("SECRETSTATE", "\n".join(logs.output))
 
     def test_other_os_errors_are_unchanged(self):
         denied = OSError(errno.EACCES, "Permission denied")

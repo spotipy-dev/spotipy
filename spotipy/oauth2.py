@@ -65,9 +65,10 @@ def _warn_on_redirect_uri(redirect_uri):
 
 
 def _redirect_uri_or_default(redirect_uri):
-    uri = redirect_uri or os.getenv(CLIENT_CREDS_ENV_VARS["redirect_uri"])
-    if uri:
-        return uri
+    env_uri = os.getenv(CLIENT_CREDS_ENV_VARS["redirect_uri"])
+    if redirect_uri is not None or env_uri is not None:
+        # An empty value is kept (and rejected later), as in 2.26.
+        return redirect_uri or env_uri
     logger.info(f"No redirect_uri given and SPOTIPY_REDIRECT_URI is not set; "
                 f"using {DEFAULT_REDIRECT_URI}")
     return DEFAULT_REDIRECT_URI
@@ -1161,9 +1162,9 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         auth_url = self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
-            logger.info(f"Opened {auth_url} in your browser")
+            logger.info(f"Opened {redact_state(auth_url)} in your browser")
         except webbrowser.Error:
-            logger.error(f"Please navigate here: {auth_url}")
+            logger.error(f"Please navigate here: {redact_state(auth_url)}")
 
     def get_auth_response(self, state=None):
         """ Gets a new auth **token** with user interaction """
@@ -1224,6 +1225,10 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
 
 
 class RequestHandler(BaseHTTPRequestHandler):
+    # Socket timeout: a browser's silent pre-connect must not block the 1 s
+    # polling loop (Ctrl+C, auth_timeout=).
+    timeout = 5
+
     def do_GET(self):
         self.server.auth_code = self.server.error = None
         try:
@@ -1285,11 +1290,12 @@ def _start_login_server(redirect_uri, port):
     except OSError as error:
         if error.errno not in _ADDRESS_IN_USE:
             raise
+        other_port = port + 1 if port < 65535 else port - 1
         raise OSError(
             error.errno,
             f"Port {port} is already in use, so spotipy can't receive the login "
             f"redirect at {redirect_uri}. Pass redirect_uri= with a free port (e.g. "
-            f"http://127.0.0.1:{port + 1}/callback) and add that exact URI in the "
+            f"http://127.0.0.1:{other_port}/callback) and add that exact URI in the "
             "Spotify dashboard > your app > Settings > Redirect URIs.") from error
 
 
