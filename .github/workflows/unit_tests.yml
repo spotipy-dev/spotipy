@@ -19,5 +19,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install .
       - name: Run unit tests
+        env:
+          SPOTIPY_NO_V3_NOTICE: "1"
         run: |
           python -m unittest discover -v tests/unit
