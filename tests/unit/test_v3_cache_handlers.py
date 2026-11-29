@@ -4,6 +4,7 @@ import unittest
 import unittest.mock as mock
 import warnings
 
+import spotipy
 from spotipy import SpotipyV3Warning
 from spotipy.cache_handler import (CacheFileHandler, CacheHandler,
                                    DjangoSessionCacheHandler,
@@ -23,7 +24,11 @@ def v3_warnings(func, *args, **kwargs):
 class CacheHandlerSubclassTest(unittest.TestCase):
 
     def test_subclass_missing_a_method_warns_at_class_creation(self):
+        lines = []
+
         def define():
+            lines.append(sys._getframe().f_lineno + 1)
+
             class OnlyReads(CacheHandler):
                 def get_cached_token(self):
                     return None
@@ -32,6 +37,7 @@ class CacheHandlerSubclassTest(unittest.TestCase):
         self.assertIn("OnlyReads does not implement save_token_to_cache",
                       str(caught[0].message))
         self.assertEqual(caught[0].filename, __file__)
+        self.assertEqual(caught[0].lineno, lines[0] + 1)
 
     def test_complete_subclass_does_not_warn(self):
         def define():
@@ -57,14 +63,18 @@ class CacheHandlerSubclassTest(unittest.TestCase):
         # Re-execute the module in a throwaway copy so the classes defined by
         # the rest of the test run stay untouched.
         original = sys.modules.pop("spotipy.cache_handler")
+        original_attr = spotipy.cache_handler
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 importlib.import_module("spotipy.cache_handler")
         finally:
             sys.modules["spotipy.cache_handler"] = original
+            spotipy.cache_handler = original_attr
         self.assertEqual(
             [w for w in caught if issubclass(w.category, SpotipyV3Warning)], [])
+        self.assertIs(spotipy.cache_handler, original)
+        self.assertIs(spotipy.cache_handler.CacheHandler, original.CacheHandler)
 
 
 class SharedKeyCacheTest(unittest.TestCase):
@@ -80,6 +90,7 @@ class SharedKeyCacheTest(unittest.TestCase):
         caught = v3_warnings(MemcacheCacheHandler, mock.Mock())
         self.assertEqual(len(caught), 1)
         self.assertIn("MemcacheCacheHandler with no key=", str(caught[0].message))
+        self.assertEqual(caught[0].filename, __file__)
 
     def test_with_key_does_not_warn_and_key_is_unchanged(self):
         self.assertEqual(v3_warnings(RedisCacheHandler, mock.Mock(), key="u1"), [])
