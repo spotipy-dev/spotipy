@@ -117,6 +117,15 @@ class MaxRetryAfterTest(LocalApiTest):
         self.assertIn("max_retry_after=60", str(error))
         self.assertEqual(_Handler.seen, ["GET"])  # no sleep, no second request
 
+    def test_no_retry_log_line_when_the_rate_limit_error_is_raised(self):
+        _Handler.script = [(429, {"Retry-After": "120"})]
+        sp = self.spotify(max_retry_after=60)
+        with mock.patch("spotipy.util.logger") as logger:
+            with self.assertRaises(SpotifyRateLimitError):
+                sp.track("4u7EnebtmKWzUH433cf5Qv")
+        logged = [str(call) for call in logger.mock_calls]
+        self.assertFalse([line for line in logged if "Retry will occur" in line], logged)
+
     def test_long_retry_after_on_a_503_sleeps_instead_of_raising(self):
         # Only a 429 means "rate limited"; a 503 keeps the 2.x behaviour.
         _Handler.script = [(503, {"Retry-After": "120"}), (200, {})]
@@ -129,9 +138,12 @@ class MaxRetryAfterTest(LocalApiTest):
     def test_short_retry_after_is_slept_through(self):
         _Handler.script = [(429, {"Retry-After": "1"}), (200, {})]
         sp = self.spotify(max_retry_after=60)
-        with mock.patch("time.sleep") as sleep:
+        with mock.patch("time.sleep") as sleep, \
+                self.assertLogs("spotipy.util", level="WARNING") as logs:
             sp.track("4u7EnebtmKWzUH433cf5Qv")
         sleep.assert_called_with(1)
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("Retry will occur after: 1 s", logs.output[0])
         self.assertEqual(_Handler.seen, ["GET", "GET"])
 
     def test_setting_survives_urllib3_rebuilding_the_retry(self):

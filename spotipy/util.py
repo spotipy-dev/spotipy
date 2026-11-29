@@ -195,6 +195,10 @@ class Retry(urllib3.Retry):
                     "Retry-After. spotipy 3.0 raises SpotifyRateLimitError for waits "
                     f"over {self.V3_MAX_RETRY_AFTER} s instead; pass "
                     "Spotify(max_retry_after=...) to choose the limit now.")
+        retry_log_after = getattr(self, "_retry_log_after", None)
+        if retry_log_after is not None:
+            logger.warning("Your application has reached a rate/request limit. "
+                           f"Retry will occur after: {retry_log_after} s")
         return super().sleep_for_retry(response)
 
     def increment(
@@ -206,18 +210,22 @@ class Retry(urllib3.Retry):
             _pool: urllib3.connectionpool.ConnectionPool | None = None,
             _stacktrace: TracebackType | None = None,
     ) -> urllib3.Retry:
+        retry_header = None
         if response:
             retry_header = response.headers.get("Retry-After")
             if self.is_retry(method, response.status, bool(retry_header)):
                 retry_header = retry_header or 0
-                logger.warning("Your application has reached a rate/request limit. "
-                               f"Retry will occur after: {retry_header} s")
+            else:
+                retry_header = None
         new_retry = super().increment(method,
                                       url,
                                       response=response,
                                       error=error,
                                       _pool=_pool,
                                       _stacktrace=_stacktrace)
+        # Logged by sleep_for_retry, once it's sure the retry happens (it may
+        # raise SpotifyRateLimitError instead).
+        new_retry._retry_log_after = retry_header
         # Reached only when a retry will happen (super raises when exhausted).
         if (response is not None and response.status >= 500
                 and (method or "").upper() != "GET"):
