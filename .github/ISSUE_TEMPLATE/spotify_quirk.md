@@ -2,12 +2,12 @@
 name: Spotify quirk / API behaviour report
 about: Spotify's API behaves differently from its documentation, or changed without notice
 title: ''
-labels: spotify-quirk
+labels: api-bug
 assignees: ''
 
 ---
 
-**Before filing:** search existing issues and the quirks registry. One problem per issue.
+**Before filing:** search existing issues (and the Spotify quirks page in the docs, once published). One problem per issue.
 
 **spotipy version** (`python -c "import spotipy, importlib.metadata as m; print(m.version('spotipy'))"`)
 [e.g. 2.27.0]

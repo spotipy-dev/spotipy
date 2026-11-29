@@ -1225,8 +1225,8 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
 
 
 class RequestHandler(BaseHTTPRequestHandler):
-    # Socket timeout: a browser's silent pre-connect must not block the 1 s
-    # polling loop (Ctrl+C, auth_timeout=).
+    # Socket timeout: a silent connection (e.g. a browser pre-connect) now blocks
+    # the polling loop for at most 5 s instead of forever.
     timeout = 5
 
     def do_GET(self):
