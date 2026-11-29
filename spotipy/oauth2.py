@@ -10,6 +10,7 @@ __all__ = [
 import base64
 import errno
 import html
+import inspect
 import logging
 import os
 import secrets
@@ -34,6 +35,48 @@ logger = logging.getLogger(__name__)
 #: Used by SpotifyOAuth and SpotifyPKCE when neither ``redirect_uri=`` nor
 #: ``SPOTIPY_REDIRECT_URI`` is set. Register it for your app in the dashboard.
 DEFAULT_REDIRECT_URI = "http://127.0.0.1:8080/callback"
+
+
+# Methods a login passes ``state`` to since 2.27; 2.26 called them without it.
+_LOGIN_STATE_METHODS = ("get_authorize_url", "_open_auth_url")
+_ignores_state_cache = {}
+
+
+def _accepts_state(method):
+    try:
+        signature = inspect.signature(method)
+    except (TypeError, ValueError):
+        return True
+    try:
+        signature.bind("state")
+    except TypeError:
+        return False
+    return True
+
+
+def _ignores_login_state(manager):
+    """True if ``manager``'s class overrides a login method without ``state``.
+
+    Such overrides (``def get_authorize_url(self)``) worked in 2.26, which
+    called them with no argument; 2.27 keeps that and warns once per class.
+    """
+    cls = type(manager)
+    key = (cls,) + tuple(inspect.getattr_static(cls, name, None)
+                         for name in _LOGIN_STATE_METHODS)
+    names = _ignores_state_cache.get(key)
+    if names is None:
+        names = tuple(name for name in _LOGIN_STATE_METHODS
+                      if not _accepts_state(getattr(manager, name)))
+        _ignores_state_cache[key] = names
+    if names:
+        _deprecation.warn_once(
+            f"login-state-override:{cls.__module__}.{cls.__qualname__}",
+            f"{cls.__qualname__} overrides {' and '.join(n + '()' for n in names)} "
+            "without a `state` parameter, so this login runs without spotipy's random "
+            "`state` check, as in 2.26. spotipy 3.0 passes `state` to "
+            "get_authorize_url() and _open_auth_url(); add a `state=None` parameter "
+            "to the override.")
+    return bool(names)
 
 
 def _make_authorization_headers(client_id, client_secret):
@@ -103,8 +146,20 @@ class SpotifyAuthBase:
         The user's own ``state`` if they gave one, else a fresh random one, so
         the redirect can't be forged (CSRF). Web apps that build the authorize
         URL themselves and call ``get_access_token(code=...)`` never get here.
+
+        A subclass whose ``get_authorize_url``/``_open_auth_url`` override takes
+        no ``state`` keeps the 2.26 login: only the user's own ``state``, if any.
         """
+        if _ignores_login_state(self):
+            return self.state
         return self.state if self.state is not None else secrets.token_urlsafe(16)
+
+    def _call_with_login_state(self, name, state):
+        """Call ``get_authorize_url``/``_open_auth_url`` as 2.26 did for old overrides."""
+        method = getattr(self, name)
+        if _ignores_login_state(self):
+            return method()
+        return method(state)
 
     @property
     def client_id(self):
@@ -442,7 +497,8 @@ class SpotifyOAuth(SpotifyAuthBase):
         return _make_authorization_headers(self.client_id, self.client_secret)
 
     def _open_auth_url(self, state=None):
-        auth_url = self.get_authorize_url(state)
+        # Without a state, call it as 2.26 did, so an override without one works.
+        auth_url = self.get_authorize_url() if state is None else self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {redact_state(auth_url)} in your browser")
@@ -453,17 +509,17 @@ class SpotifyOAuth(SpotifyAuthBase):
         expected_state = self._login_state()
         _print_redirect_help(self.redirect_uri)
         if open_browser:
-            self._open_auth_url(expected_state)
+            self._call_with_login_state("_open_auth_url", expected_state)
             prompt = "Enter the URL you were redirected to: "
         else:
-            url = self.get_authorize_url(expected_state)
+            url = self._call_with_login_state("get_authorize_url", expected_state)
             prompt = (
                 f"Go to the following URL: {url}\n"
                 "Enter the URL you were redirected to: "
             )
         response = self._get_user_input(prompt)
         state, code = SpotifyOAuth.parse_auth_response_url(response)
-        if state != expected_state:
+        if expected_state is not None and state != expected_state:
             raise SpotifyStateError(expected_state, state)
         return code
 
@@ -472,14 +528,14 @@ class SpotifyOAuth(SpotifyAuthBase):
         server = _start_login_server(self.redirect_uri, redirect_port)
         try:
             _print_redirect_help(self.redirect_uri)
-            self._open_auth_url(expected_state)
+            self._call_with_login_state("_open_auth_url", expected_state)
             _wait_for_redirect(server, self.redirect_uri, self.auth_timeout)
         finally:
             server.server_close()
 
         if server.error is not None:
             raise server.error
-        if server.state != expected_state:
+        if expected_state is not None and server.state != expected_state:
             raise SpotifyStateError(expected_state, server.state)
         return server.auth_code
 
@@ -760,7 +816,8 @@ class SpotifyPKCE(SpotifyAuthBase):
         return f"{self.OAUTH_AUTHORIZE_URL}?{urlparams}"
 
     def _open_auth_url(self, state=None):
-        auth_url = self.get_authorize_url(state)
+        # Without a state, call it as 2.26 did, so an override without one works.
+        auth_url = self.get_authorize_url() if state is None else self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {redact_state(auth_url)} in your browser")
@@ -801,14 +858,14 @@ class SpotifyPKCE(SpotifyAuthBase):
         server = _start_login_server(self.redirect_uri, redirect_port)
         try:
             _print_redirect_help(self.redirect_uri)
-            self._open_auth_url(expected_state)
+            self._call_with_login_state("_open_auth_url", expected_state)
             _wait_for_redirect(server, self.redirect_uri, self.auth_timeout)
         finally:
             server.server_close()
 
         if server.error is not None:
             raise SpotifyOauthError(f"Received error from OAuth server: {server.error}")
-        if server.state != expected_state:
+        if expected_state is not None and server.state != expected_state:
             raise SpotifyStateError(expected_state, server.state)
         return server.auth_code
 
@@ -816,15 +873,15 @@ class SpotifyPKCE(SpotifyAuthBase):
         expected_state = self._login_state()
         _print_redirect_help(self.redirect_uri)
         if open_browser or self.open_browser:
-            self._open_auth_url(expected_state)
+            self._call_with_login_state("_open_auth_url", expected_state)
             prompt = "Enter the URL you were redirected to: "
         else:
-            url = self.get_authorize_url(expected_state)
+            url = self._call_with_login_state("get_authorize_url", expected_state)
             prompt = (f"Go to the following URL: {url}\n"
                       f"Enter the URL you were redirected to: ")
         response = self._get_user_input(prompt)
         state, code = self.parse_auth_response_url(response)
-        if state != expected_state:
+        if expected_state is not None and state != expected_state:
             raise SpotifyStateError(expected_state, state)
         return code
 
@@ -1159,7 +1216,8 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
                                                    "token_type", "expires_in"])
 
     def _open_auth_url(self, state=None):
-        auth_url = self.get_authorize_url(state)
+        # Without a state, call it as 2.26 did, so an override without one works.
+        auth_url = self.get_authorize_url() if state is None else self.get_authorize_url(state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {redact_state(auth_url)} in your browser")
