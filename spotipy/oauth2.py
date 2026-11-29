@@ -8,10 +8,12 @@ __all__ = [
 ]
 
 import base64
+import errno
 import html
 import logging
 import os
 import secrets
+import sys
 import time
 import urllib.parse as urllibparse
 import webbrowser
@@ -311,7 +313,8 @@ class SpotifyOAuth(SpotifyAuthBase):
             requests_session=True,
             requests_timeout=None,
             open_browser=True,
-            cache_handler=None
+            cache_handler=None,
+            auth_timeout=None
     ):
         """
         Creates a SpotifyOAuth object
@@ -340,6 +343,10 @@ class SpotifyOAuth(SpotifyAuthBase):
                               getting and saving cached authorization tokens.
                               Optional, will otherwise use `CacheFileHandler`.
                               (takes precedence over `cache_path` and `username`)
+             * auth_timeout: Optional, seconds to wait for the browser login to reach
+                             the local redirect server before raising
+                             `SpotifyOauthError`. Default None waits forever
+                             (spotipy 3.0 defaults to 300).
         """
 
         super().__init__(requests_session)
@@ -369,6 +376,7 @@ class SpotifyOAuth(SpotifyAuthBase):
         self.requests_timeout = requests_timeout
         self.show_dialog = show_dialog
         self.open_browser = open_browser
+        self.auth_timeout = auth_timeout
 
     def validate_token(self, token_info):
         if token_info is None:
@@ -442,6 +450,7 @@ class SpotifyOAuth(SpotifyAuthBase):
 
     def _get_auth_response_interactive(self, open_browser=False):
         expected_state = self._login_state()
+        _print_redirect_help(self.redirect_uri)
         if open_browser:
             self._open_auth_url(expected_state)
             prompt = "Enter the URL you were redirected to: "
@@ -459,18 +468,19 @@ class SpotifyOAuth(SpotifyAuthBase):
 
     def _get_auth_response_local_server(self, redirect_port):
         expected_state = self._login_state()
-        server = start_local_http_server(redirect_port)
-        self._open_auth_url(expected_state)
-        server.handle_request()
+        server = _start_login_server(self.redirect_uri, redirect_port)
+        try:
+            _print_redirect_help(self.redirect_uri)
+            self._open_auth_url(expected_state)
+            _wait_for_redirect(server, self.redirect_uri, self.auth_timeout)
+        finally:
+            server.server_close()
 
         if server.error is not None:
             raise server.error
-        elif server.state != expected_state:
+        if server.state != expected_state:
             raise SpotifyStateError(expected_state, server.state)
-        elif server.auth_code is not None:
-            return server.auth_code
-        else:
-            raise SpotifyOauthError("Server listening on localhost has not been accessed")
+        return server.auth_code
 
     def get_auth_response(self, open_browser=None):
         logger.info('User authentication requires interaction with your '
@@ -640,7 +650,8 @@ class SpotifyPKCE(SpotifyAuthBase):
                  requests_timeout=None,
                  requests_session=True,
                  open_browser=True,
-                 cache_handler=None):
+                 cache_handler=None,
+                 auth_timeout=None):
         """
         Creates Auth Manager with the PKCE Auth flow.
 
@@ -666,6 +677,10 @@ class SpotifyPKCE(SpotifyAuthBase):
                               getting and saving cached authorization tokens.
                               Optional, will otherwise use `CacheFileHandler`.
                               (takes precedence over `cache_path` and `username`)
+             * auth_timeout: Optional, seconds to wait for the browser login to reach
+                             the local redirect server before raising
+                             `SpotifyOauthError`. Default None waits forever
+                             (spotipy 3.0 defaults to 300).
         """
 
         super().__init__(requests_session)
@@ -696,6 +711,7 @@ class SpotifyPKCE(SpotifyAuthBase):
         self.code_challenge = None
         self.authorization_code = None
         self.open_browser = open_browser
+        self.auth_timeout = auth_timeout
 
     def _get_code_verifier(self):
         """ Spotify PCKE code verifier - See step 1 of the reference guide below
@@ -781,22 +797,23 @@ class SpotifyPKCE(SpotifyAuthBase):
 
     def _get_auth_response_local_server(self, redirect_port):
         expected_state = self._login_state()
-        server = start_local_http_server(redirect_port)
-        self._open_auth_url(expected_state)
-        server.handle_request()
+        server = _start_login_server(self.redirect_uri, redirect_port)
+        try:
+            _print_redirect_help(self.redirect_uri)
+            self._open_auth_url(expected_state)
+            _wait_for_redirect(server, self.redirect_uri, self.auth_timeout)
+        finally:
+            server.server_close()
 
         if server.error is not None:
             raise SpotifyOauthError(f"Received error from OAuth server: {server.error}")
         if server.state != expected_state:
             raise SpotifyStateError(expected_state, server.state)
-
-        if server.auth_code is not None:
-            return server.auth_code
-        else:
-            raise SpotifyOauthError("Server listening on localhost has not been accessed")
+        return server.auth_code
 
     def _get_auth_response_interactive(self, open_browser=False):
         expected_state = self._login_state()
+        _print_redirect_help(self.redirect_uri)
         if open_browser or self.open_browser:
             self._open_auth_url(expected_state)
             prompt = "Enter the URL you were redirected to: "
@@ -1249,6 +1266,53 @@ Close Window
 
     def log_message(self, format, *args):
         return
+
+
+_ADDRESS_IN_USE = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
+
+
+def _print_redirect_help(redirect_uri):
+    # stderr, before the browser opens: Spotify shows "INVALID_CLIENT: Invalid
+    # redirect URI" in the browser only, so the user needs the exact URI here.
+    print(f"spotipy: logging in with redirect URI {redirect_uri}\n"
+          "It must be listed exactly in the Spotify dashboard > your app > Settings > "
+          "Redirect URIs.", file=sys.stderr)
+
+
+def _start_login_server(redirect_uri, port):
+    try:
+        return start_local_http_server(port)
+    except OSError as error:
+        if error.errno not in _ADDRESS_IN_USE:
+            raise
+        raise OSError(
+            error.errno,
+            f"Port {port} is already in use, so spotipy can't receive the login "
+            f"redirect at {redirect_uri}. Pass redirect_uri= with a free port (e.g. "
+            f"http://127.0.0.1:{port + 1}/callback) and add that exact URI in the "
+            "Spotify dashboard > your app > Settings > Redirect URIs.") from error
+
+
+def _wait_for_redirect(server, redirect_uri, auth_timeout):
+    """Serve the local callback until it brings a code or an error.
+
+    ``handle_request()`` gives up every second (``server.timeout``), so Python
+    gets a chance to deliver Ctrl+C. On Windows a blocking accept can't be
+    interrupted otherwise (CPython issue 85609, spotipy #957).
+    """
+    print("Waiting for authentication in your browser... If nothing happens, check "
+          f"your client_id and that {redirect_uri} is registered for your app.",
+          file=sys.stderr)
+    server.timeout = 1.0
+    deadline = None if auth_timeout is None else time.monotonic() + auth_timeout
+    while server.auth_code is None and server.error is None:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise SpotifyOauthError(
+                f"No login redirect reached {redirect_uri} within {auth_timeout:g} s. "
+                "Check that client_id is right and that this exact redirect URI is "
+                "registered for your app (Spotify dashboard > your app > Settings), "
+                "then try again. Pass a larger auth_timeout= to wait longer.")
+        server.handle_request()
 
 
 def start_local_http_server(port, handler=RequestHandler):

@@ -13,6 +13,8 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 
 ### Added
 - `SpotifyOAuth` and `SpotifyPKCE` default to the redirect URI `http://127.0.0.1:8080/callback` when neither `redirect_uri=` nor `SPOTIPY_REDIRECT_URI` is set (before, this raised).
+- Before a login opens the browser, spotipy prints the exact redirect URI to stderr and where to register it. If the port is busy, the error says how to pick another.
+- `auth_timeout=` on `SpotifyOAuth` and `SpotifyPKCE`: stop waiting for the browser login after that many seconds. The default, `None`, waits forever as before.
 - When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state`. Web apps that call `get_access_token(code=...)` are unaffected.
 - `Spotify(max_retry_after=...)`: raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping when Spotify's `Retry-After` is longer. The default, `None`, keeps sleeping as before.
 - `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
@@ -20,6 +22,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
 
 ### Changed
+- The local login server wakes up every second, so Ctrl+C works on Windows (#957), and it keeps waiting through stray requests such as `/favicon.ico`.
 - Warnings for Spotify-deprecated endpoints (`audio_features`, `recommendations`, `artist_top_tracks`, `featured_playlists`, ...) stay `DeprecationWarning` and now say "deprecated by Spotify and may stop working; this method remains available in spotipy 3.0".
 - Every spotipy warning now points at your code (correct `stacklevel`) instead of into spotipy.
 - `Spotify(client_credentials_manager=...)` and `Spotify(oauth_manager=...)` emit `SpotipyV3Warning`: use `auth_manager=`.
