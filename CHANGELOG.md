@@ -47,6 +47,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - A login now prints the redirect URI and a "Waiting for authentication..." line to stderr.
 - `DeprecationWarning`s for Spotify-deprecated endpoints now point at your code instead of into spotipy, so Python shows them in plain scripts (it hides `DeprecationWarning`s raised outside `__main__`).
 - A subclass that overrides `get_authorize_url()` or `_open_auth_url()` without a `state` parameter keeps the 2.26 login (no generated `state`) and gets a `SpotipyV3Warning`: spotipy 3.0 passes `state` to both, so the override must accept it.
+- If you subclass `SpotifyOAuth`/`SpotifyPKCE`/`SpotifyImplicitGrant` and override `get_authorize_url` or `_open_auth_url` with a `state` parameter, forward it (for example to `super()`): the logins spotipy runs itself now pass a generated `state` and check it on the callback, so an override that drops it makes the login fail with `SpotifyStateError`. Test mocks of these methods now receive the `state` argument too.
 
 ### Fixed
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.

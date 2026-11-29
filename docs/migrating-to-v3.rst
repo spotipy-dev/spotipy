@@ -111,7 +111,9 @@ What changes in 3.0
        ``_open_auth_url()``; an override without a ``state`` parameter fails
      - a subclass's override has no ``state`` parameter (2.27 then runs that
        login without the random ``state`` check, as in 2.26)
-     - add a ``state=None`` parameter to the override
+     - add a ``state=None`` parameter to the override and forward it (for
+       example to ``super()``), otherwise the login fails with
+       ``SpotifyStateError``; test mocks of these methods receive ``state`` too
    * - ``CacheHandler`` becomes an abstract base class
      - a subclass doesn't implement both ``get_cached_token`` and
        ``save_token_to_cache``
