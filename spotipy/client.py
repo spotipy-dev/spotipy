@@ -149,9 +149,9 @@ class Spotify:
             It should generally be a good idea to keep sessions enabled
             for performance reasons (connection pooling).
         :param client_credentials_manager:
-            SpotifyClientCredentials object
+            Deprecated, removed in spotipy 3.0: use ``auth_manager``.
         :param oauth_manager:
-            SpotifyOAuth object
+            Deprecated, removed in spotipy 3.0: use ``auth_manager``.
         :param auth_manager:
             SpotifyOauth, SpotifyClientCredentials,
             or SpotifyImplicitGrant object
@@ -175,6 +175,11 @@ class Spotify:
             See ISO-639-1 language code: https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes
         """
         _deprecation.show_v3_notice()
+        if client_credentials_manager is not None:
+            _deprecation.warn_removed("Spotify(client_credentials_manager=...)",
+                                      "Spotify(auth_manager=...)")
+        if oauth_manager is not None:
+            _deprecation.warn_removed("Spotify(oauth_manager=...)", "Spotify(auth_manager=...)")
         self.prefix = "https://api.spotify.com/v1/"
         self._auth = auth
         self.client_credentials_manager = client_credentials_manager
