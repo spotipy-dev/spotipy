@@ -29,6 +29,10 @@ from spotipy.util import (CLIENT_CREDS_ENV_VARS, REQUESTS_SESSION,
 
 logger = logging.getLogger(__name__)
 
+#: Used by SpotifyOAuth and SpotifyPKCE when neither ``redirect_uri=`` nor
+#: ``SPOTIPY_REDIRECT_URI`` is set. Register it for your app in the dashboard.
+DEFAULT_REDIRECT_URI = "http://127.0.0.1:8080/callback"
+
 
 def _make_authorization_headers(client_id, client_secret):
     auth_header = base64.b64encode(
@@ -56,6 +60,15 @@ def _warn_on_redirect_uri(redirect_uri):
             f"redirect_uri {redirect_uri!r} uses http:// on a host that is not a "
             "loopback address, which Spotify no longer accepts; spotipy 3.0 raises for "
             "it. Use https://, or `http://127.0.0.1:<port>/...` for a local script.")
+
+
+def _redirect_uri_or_default(redirect_uri):
+    uri = redirect_uri or os.getenv(CLIENT_CREDS_ENV_VARS["redirect_uri"])
+    if uri:
+        return uri
+    logger.info(f"No redirect_uri given and SPOTIPY_REDIRECT_URI is not set; "
+                f"using {DEFAULT_REDIRECT_URI}")
+    return DEFAULT_REDIRECT_URI
 
 
 def _ensure_value(value, env_key):
@@ -306,8 +319,10 @@ class SpotifyOAuth(SpotifyAuthBase):
         Parameters:
              * client_id: Must be supplied or set as environment variable
              * client_secret: Must be supplied or set as environment variable
-             * redirect_uri: Must be supplied or set as environment variable
-             * state: Optional, no verification is performed
+             * redirect_uri: Optional, or set the SPOTIPY_REDIRECT_URI environment variable.
+                             Default: http://127.0.0.1:8080/callback (add it to your app)
+             * state: Optional. If not given, spotipy generates one for the logins it
+                      runs itself (local server, pasted URL) and checks it.
              * scope: Optional, either a list of scopes or comma separated string of scopes.
                       e.g, "playlist-read-private,playlist-read-collaborative"
              * cache_path: Optional, will otherwise be generated
@@ -331,7 +346,7 @@ class SpotifyOAuth(SpotifyAuthBase):
 
         self.client_id = client_id
         self.client_secret = client_secret
-        self.redirect_uri = redirect_uri
+        self.redirect_uri = _redirect_uri_or_default(redirect_uri)
         _warn_on_redirect_uri(self.redirect_uri)
         self.state = state
         self.scope = self._normalize_scope(scope)
@@ -631,8 +646,10 @@ class SpotifyPKCE(SpotifyAuthBase):
 
         Parameters:
              * client_id: Must be supplied or set as environment variable
-             * redirect_uri: Must be supplied or set as environment variable
-             * state: Optional, no verification is performed
+             * redirect_uri: Optional, or set the SPOTIPY_REDIRECT_URI environment variable.
+                             Default: http://127.0.0.1:8080/callback (add it to your app)
+             * state: Optional. If not given, spotipy generates one for the logins it
+                      runs itself (local server, pasted URL) and checks it.
              * scope: Optional, either a list of scopes or comma separated string of scopes.
                       e.g, "playlist-read-private,playlist-read-collaborative"
              * cache_path: Optional, will otherwise be generated
@@ -653,7 +670,7 @@ class SpotifyPKCE(SpotifyAuthBase):
 
         super().__init__(requests_session)
         self.client_id = client_id
-        self.redirect_uri = redirect_uri
+        self.redirect_uri = _redirect_uri_or_default(redirect_uri)
         _warn_on_redirect_uri(self.redirect_uri)
         self.state = state
         self.scope = self._normalize_scope(scope)
