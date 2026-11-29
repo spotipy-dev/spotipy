@@ -17,6 +17,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 ### Changed
 
 ### Fixed
+- `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.
 
 ## [2.26.1]
 
