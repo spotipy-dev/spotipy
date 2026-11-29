@@ -4,6 +4,11 @@ import warnings
 
 from spotipy import Spotify, SpotipyV3Warning
 
+try:
+    from _helpers import ignore_spotify_deprecated
+except ImportError:  # collected as tests.unit.*
+    from ._helpers import ignore_spotify_deprecated
+
 
 def v3_warnings(func, *args, **kwargs):
     """Call func and return the SpotipyV3Warnings it emitted."""
@@ -67,8 +72,7 @@ class MarketParameterTest(unittest.TestCase):
         self.assertEqual(self.params()["market"], "JP")
 
     def test_artist_top_tracks_both_raises_type_error(self):
-        with self.assertRaises(TypeError), warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)  # Spotify-deprecated endpoint
+        with self.assertRaises(TypeError), ignore_spotify_deprecated():
             self.sp.artist_top_tracks(ARTIST, country="JP", market="JP")
 
     def test_album_type_is_a_v3_warning(self):

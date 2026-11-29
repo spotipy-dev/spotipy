@@ -5,6 +5,11 @@ import warnings
 from spotipy import Spotify, SpotipyV3Warning
 from spotipy.exceptions import SpotifyException
 
+try:
+    from _helpers import ignore_spotify_deprecated
+except ImportError:  # collected as tests.unit.*
+    from ._helpers import ignore_spotify_deprecated
+
 ARTIST = "0OdUWJ0sBjDrqHygGUXeCF"
 
 
@@ -30,15 +35,13 @@ class WireParamsTest(unittest.TestCase):
         self.assertIsNone(self.params().get("market"))
 
     def test_artist_top_tracks_default_sends_market_us(self):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
+        with ignore_spotify_deprecated():
             self.sp.artist_top_tracks(ARTIST)
         self.assertEqual(self.params().get("market"), "US")
         self.assertNotIn("country", self.params())
 
     def test_artist_top_tracks_custom_country(self):
-        with self.assertWarns(SpotipyV3Warning), warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
+        with self.assertWarns(SpotipyV3Warning), ignore_spotify_deprecated():
             self.sp.artist_top_tracks(ARTIST, country="JP")
         self.assertEqual(self.params().get("market"), "JP")
 

@@ -6,6 +6,7 @@ import socket
 import time
 import unittest
 import unittest.mock as mock
+import warnings
 import webbrowser
 
 from spotipy import SpotipyV3Warning
@@ -54,8 +55,11 @@ class DefaultRedirectUriTest(unittest.TestCase):
                 self.assertEqual(make().redirect_uri, "")  # 2.26: kept as is
 
     def test_implicit_grant_still_requires_one(self):
-        with self.assertRaises(SpotifyOauthError), self.assertWarns(SpotipyV3Warning):
-            SpotifyImplicitGrant("id", cache_handler=MemoryCacheHandler())
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with self.assertRaises(SpotifyOauthError):
+                SpotifyImplicitGrant("id", cache_handler=MemoryCacheHandler())
+        self.assertTrue([w for w in caught if issubclass(w.category, SpotipyV3Warning)])
 
 
 REDIRECT = "http://127.0.0.1:8080/callback"

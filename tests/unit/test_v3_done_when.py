@@ -1,6 +1,14 @@
 """P1 "Done when": every 2.27 table row raises under an error filter for
-SpotipyV3Warning, and normal 2.x usage raises nothing at all."""
+SpotipyV3Warning, and normal 2.x usage raises nothing at all.
 
+Two table rows are deliberately NOT SpotipyV3Warnings (ruled earlier, pinned below):
+- `redis` becoming an optional extra is changelog-only: RedisCacheHandler(r, key="k")
+  raises no warning.
+- Reading a symlinked or foreign-owned cache file is a logged WARNING from the 2.26.1
+  security fix (mentioning 3.0), not a Python warning.
+"""
+
+import json
 import os
 import pathlib
 import re
@@ -14,11 +22,17 @@ import urllib3
 
 import spotipy
 from spotipy import Spotify, SpotipyV3Warning, _deprecation, util
-from spotipy.cache_handler import (CacheHandler, MemcacheCacheHandler,
-                                   MemoryCacheHandler, RedisCacheHandler)
+from spotipy.cache_handler import (CacheFileHandler, CacheHandler,
+                                   MemcacheCacheHandler, MemoryCacheHandler,
+                                   RedisCacheHandler)
 from spotipy.oauth2 import (SpotifyClientCredentials, SpotifyImplicitGrant,
                             SpotifyOAuth, SpotifyPKCE)
 from spotipy.util import Retry
+
+try:
+    from _helpers import ignore_spotify_deprecated
+except ImportError:  # collected as tests.unit.*
+    from ._helpers import ignore_spotify_deprecated
 
 A = "0OdUWJ0sBjDrqHygGUXeCF"
 P = "37i9dQZF1DXcBWIGoYBM5M"
@@ -116,6 +130,50 @@ def rows(sp):
     }
 
 
+# Per row: what the message must name besides "3.0" (the replacement, where there is one).
+PHRASES = {
+    "client_credentials_manager=": ("auth_manager=",),
+    "oauth_manager=": ("auth_manager=",),
+    "artist_albums(country=)": ("market=",),
+    "artist_top_tracks(country=)": ("market=",),
+    "artist_albums(album_type=)": ("include_groups=",),
+    "playlist_tracks": ("playlist_items(",),
+    "user_playlist": ("playlist(playlist_id)",),
+    "user_playlist_tracks": ("playlist_items(",),
+    "user_playlist_change_details": ("playlist_change_details(",),
+    "user_playlist_unfollow": ("current_user_unfollow_playlist(",),
+    "user_playlist_add_tracks": ("playlist_add_items(",),
+    "user_playlist_add_episodes": ("playlist_add_items(",),
+    "user_playlist_replace_tracks": ("playlist_replace_items(",),
+    "user_playlist_reorder_tracks": ("playlist_reorder_items(",),
+    "user_playlist_remove_all_occurrences_of_tracks":
+        ("playlist_remove_all_occurrences_of_items(",),
+    "user_playlist_follow_playlist": ("current_user_follow_playlist(",),
+    "user_playlist_is_following": ("playlist_is_following(",),
+    "user_playlist_create": ("current_user_playlist_create(",),
+    "user_playlist(user) without an ID": ("playlist(playlist_id)",),
+    "user_playlist_remove_specific_occurrences_of_tracks":
+        ("playlist_remove_specific_occurrences_of_items(",),
+    "SpotifyImplicitGrant": ("SpotifyPKCE",),
+    "util.prompt_for_user_token": ("auth_manager=SpotifyOAuth",),
+    "get_cached_token()": ("cache_handler.get_cached_token()",),
+    "_save_token_info()": ("cache_handler.save_token_to_cache(",),
+    "localhost redirect URI": ("127.0.0.1",),
+    "non-loopback http redirect URI": ("https://",),
+    "client credentials cache file": ("in memory", "cache_handler="),
+    "5xx retry of a POST": ("GET only",),
+    "Retry-After over 60 s": ("SpotifyRateLimitError", "max_retry_after="),
+    "volume() bad argument": ("ValueError",),
+    "seek_track() bad argument": ("ValueError",),
+    "repeat() bad argument": ("ValueError",),
+    "shuffle() bad argument": ("ValueError",),
+    "start_playback() bad arguments": ("ValueError",),
+    "CacheHandler subclass missing a method": ("abstract base class", "save_token_to_cache"),
+    "RedisCacheHandler without key=": ("key=",),
+    "MemcacheCacheHandler without key=": ("key=",),
+}
+
+
 class DoneWhenTest(unittest.TestCase):
 
     def setUp(self):
@@ -139,11 +197,14 @@ class DoneWhenTest(unittest.TestCase):
         for name, trigger in table.items():
             with self.subTest(name):
                 _deprecation._warned_keys.clear()
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore", DeprecationWarning)  # Spotify-deprecated
+                with ignore_spotify_deprecated():
                     warnings.simplefilter("error", SpotipyV3Warning)
-                    with self.assertRaises(SpotipyV3Warning):
+                    with self.assertRaises(SpotipyV3Warning) as caught:
                         trigger()
+                message = str(caught.exception)
+                self.assertIn("3.0", message)
+                for phrase in PHRASES[name]:
+                    self.assertIn(phrase, message)
 
     def test_normal_usage_raises_nothing(self):
         with warnings.catch_warnings():
@@ -153,6 +214,9 @@ class DoneWhenTest(unittest.TestCase):
             Spotify(auth_manager=SpotifyPKCE("i", LOOPBACK, cache_handler=_mem()))
             Spotify(auth_manager=SpotifyOAuth("i", "s", "https://example.com/cb",
                                               cache_handler=_mem()))
+            Spotify(auth="T")
+            # the DEFAULT file cache (.cache in the temp cwd)
+            Spotify(auth_manager=SpotifyOAuth("i", "s", LOOPBACK))
             sp.track(T)
             sp.search("q", include_external="audio")
             sp.artist_albums(A, include_groups="single", market="JP")
@@ -180,3 +244,22 @@ class DoneWhenTest(unittest.TestCase):
                 continue
             with self.subTest(path.name):
                 self.assertIsNone(re.search(r"\bwarnings\.warn\(", path.read_text("utf-8")))
+
+    def test_redis_with_key_raises_no_warning(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            RedisCacheHandler(mock.Mock(), key="k")
+
+    @unittest.skipUnless(os.name == "posix", "symlinks need POSIX in CI")
+    def test_symlinked_cache_is_a_log_warning_not_a_python_warning(self):
+        with open("real.json", "w") as f:
+            json.dump(TOKEN, f)
+        os.chmod("real.json", 0o600)
+        os.symlink("real.json", ".cache-link")
+        handler = CacheFileHandler(cache_path=".cache-link")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            with self.assertLogs("spotipy.cache_handler", level="WARNING") as logs:
+                handler.get_cached_token()
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("3.0", logs.output[0])
