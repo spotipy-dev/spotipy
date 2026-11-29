@@ -149,7 +149,7 @@ PHRASES = {
     "user_playlist_remove_all_occurrences_of_tracks":
         ("playlist_remove_all_occurrences_of_items(",),
     "user_playlist_follow_playlist": ("current_user_follow_playlist(",),
-    "user_playlist_is_following": ("playlist_is_following(",),
+    "user_playlist_is_following": ("current_user_saved_items([playlist_uri])",),
     "user_playlist_create": ("current_user_playlist_create(",),
     "user_playlist(user) without an ID": ("playlist(playlist_id)",),
     "user_playlist_remove_specific_occurrences_of_tracks":
@@ -187,9 +187,7 @@ class DoneWhenTest(unittest.TestCase):
         cwd = os.getcwd()
         os.chdir(tmp.name)
         self.addCleanup(os.chdir, cwd)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            self.sp = Spotify(auth="T")
+        self.sp = Spotify(auth="T")  # warns about nothing
 
     def test_every_row_raises_spotipy_v3_warning(self):
         table = rows(self.sp)

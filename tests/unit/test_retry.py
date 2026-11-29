@@ -1,4 +1,6 @@
+import contextlib
 import inspect
+import io
 import threading
 import unittest
 import unittest.mock as mock
@@ -37,6 +39,11 @@ class LocalApiTest(unittest.TestCase):
     def setUp(self):
         _deprecation._warned_keys.clear()
         self.addCleanup(_deprecation._warned_keys.clear)
+        # spotipy logs retries and "Max Retries reached"; tests that care use
+        # assertLogs, the rest keep those lines out of the output.
+        redirect = contextlib.redirect_stderr(io.StringIO())
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
         self.server = HTTPServer(("127.0.0.1", 0), _Handler)
         thread = threading.Thread(target=self.server.serve_forever,
                                   kwargs={"poll_interval": 0.05}, daemon=True)

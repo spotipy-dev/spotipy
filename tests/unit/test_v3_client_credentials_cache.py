@@ -50,6 +50,7 @@ class ClientCredentialsFileCacheTest(unittest.TestCase):
         caught = v3_warnings(two_managers_two_tokens)
         self.assertEqual(len(caught), 1)
         self.assertIn("cache_handler=CacheFileHandler(...)", str(caught[0].message))
+        self.assertIn("cache_handler=MemoryCacheHandler()", str(caught[0].message))
         self.assertEqual(caught[0].filename, __file__)
         self.assertTrue(os.path.exists(".cache"))  # still written, as in 2.26
 

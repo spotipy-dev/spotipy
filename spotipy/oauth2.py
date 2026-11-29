@@ -309,8 +309,8 @@ class SpotifyClientCredentials(SpotifyAuthBase):
                 "client-credentials-file-cache",
                 "SpotifyClientCredentials is writing its token to the cache file "
                 f"{self.cache_handler.cache_path!r}. spotipy 3.0 keeps client-credentials "
-                "tokens in memory instead; to keep a file, pass "
-                "`cache_handler=CacheFileHandler(...)`.")
+                "tokens in memory instead: pass `cache_handler=MemoryCacheHandler()` to "
+                "switch now, or `cache_handler=CacheFileHandler(...)` to keep a file.")
         self.cache_handler.save_token_to_cache(token_info)
         return token_info if as_dict else token_info["access_token"]
 
@@ -1349,11 +1349,13 @@ def _start_login_server(redirect_uri, port):
         if error.errno not in _ADDRESS_IN_USE:
             raise
         other_port = port + 1 if port < 65535 else port - 1
+        suggestion = urlparse(redirect_uri)._replace(
+            netloc=f"127.0.0.1:{other_port}").geturl()
         raise OSError(
             error.errno,
             f"Port {port} is already in use, so spotipy can't receive the login "
             f"redirect at {redirect_uri}. Pass redirect_uri= with a free port (e.g. "
-            f"http://127.0.0.1:{other_port}/callback) and add that exact URI in the "
+            f"{suggestion}) and add that exact URI in the "
             "Spotify dashboard > your app > Settings > Redirect URIs.") from error
 
 

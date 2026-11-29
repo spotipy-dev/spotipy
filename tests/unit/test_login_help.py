@@ -202,6 +202,15 @@ class LocalLoginTest(unittest.TestCase):
         self.assertNotIn("65536", message)
         self.assertIn("http://127.0.0.1:65534/callback", message)
 
+    def test_port_in_use_hint_keeps_the_users_path(self):
+        busy = OSError(errno.EADDRINUSE, "Address already in use")
+        manager = SpotifyOAuth("id", "secret", "http://127.0.0.1:9090/spotify/done",
+                               cache_handler=MemoryCacheHandler())
+        with mock.patch("spotipy.oauth2.start_local_http_server", side_effect=busy):
+            with self.assertRaises(OSError) as raised:
+                manager._get_auth_response_local_server(9090)
+        self.assertIn("http://127.0.0.1:9091/spotify/done)", str(raised.exception))
+
     def test_request_handler_has_a_socket_timeout(self):
         # a silent pre-connect must not block the 1 s polling loop
         self.assertEqual(RequestHandler.timeout, 5)

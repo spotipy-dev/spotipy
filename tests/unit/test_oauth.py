@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import os
@@ -194,6 +195,12 @@ class TestSpotifyOAuthGetAuthorizeUrl(unittest.TestCase):
 
 
 class TestSpotifyOAuthGetAuthResponseInteractive(unittest.TestCase):
+
+    def setUp(self):
+        # The login prints the redirect URI to stderr; keep it out of the output.
+        redirect = contextlib.redirect_stderr(io.StringIO())
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
 
     @patch('spotipy.oauth2.secrets.token_urlsafe', return_value="generated")
     @patch('spotipy.oauth2.webbrowser')

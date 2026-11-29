@@ -12,19 +12,19 @@ Add your changes below.
 Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
 
 ### Added
-- `SpotifyOAuth` and `SpotifyPKCE` default to the redirect URI `http://127.0.0.1:8080/callback` when neither `redirect_uri=` nor `SPOTIPY_REDIRECT_URI` is set (before, this raised).
-- Before a login opens the browser, spotipy prints the exact redirect URI to stderr and where to register it. If the port is busy, the error says how to pick another.
-- `auth_timeout=` on `SpotifyOAuth` and `SpotifyPKCE`: stop waiting for the browser login after that many seconds. The default, `None`, waits forever as before.
-- When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state` (masked in spotipy's log lines). Web apps that call `get_access_token(code=...)` are unaffected.
-- `Spotify(max_retry_after=...)`: raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping when Spotify's `Retry-After` is longer. The default, `None`, keeps sleeping as before.
-- `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
+- `SpotifyOAuth` and `SpotifyPKCE` default to the redirect URI `http://127.0.0.1:8080/callback` when neither `redirect_uri=` nor `SPOTIPY_REDIRECT_URI` is set (before, this raised). An empty `SPOTIPY_REDIRECT_URI` is not replaced by the default.
+- Before a login opens the browser, spotipy prints the exact redirect URI to stderr and where to register it. If the port is busy, the error says how to pick another (keeping your path, and never a port above 65535).
+- `auth_timeout=` on `SpotifyOAuth` and `SpotifyPKCE`: stop waiting for the browser login after that many seconds. The default, `None`, waits forever as before.
+- When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state`, masked in spotipy's log lines (`SpotifyImplicitGrant` masks it too). Web apps that call `get_access_token(code=...)` are unaffected.
+- `Spotify(max_retry_after=...)`: on a 429 whose `Retry-After` is longer, raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping. The default, `None`, keeps sleeping as before.
+- `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
 - `search(include_external="audio")`, Spotify's parameter for externally hosted audio (from niko's `feature/refresh-endpoints` branch).
 
 ### Changed
 - The local login server wakes up every second, so Ctrl+C works on Windows (#957), and it keeps waiting through stray requests such as `/favicon.ico`.
-- The local login server drops a silent connection after 5 s instead of blocking on it. `SpotifyImplicitGrant` masks `state` in its log lines. The port-in-use hint never suggests a port above 65535. An empty `SPOTIPY_REDIRECT_URI` is not replaced by the default redirect URI.
+- The local login server drops a silent connection after 5 s instead of blocking on it.
 - Warnings for Spotify-deprecated endpoints (`audio_features`, `recommendations`, `artist_top_tracks`, `featured_playlists`, ...) stay `DeprecationWarning` and now say "deprecated by Spotify and may stop working; this method remains available in spotipy 3.0".
 - Every warning spotipy raises itself (`SpotipyV3Warning`, and the deprecated-by-Spotify `DeprecationWarning`) now points at your code (correct `stacklevel`) instead of into spotipy.
 - `Spotify(client_credentials_manager=...)` and `Spotify(oauth_manager=...)` emit `SpotipyV3Warning`: use `auth_manager=`.
@@ -32,11 +32,12 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - The 12 alias methods (`playlist_tracks` and the `user_playlist*` aliases), `user_playlist_create`, `user_playlist(user)` without a playlist ID and `user_playlist_remove_specific_occurrences_of_tracks` emit `SpotipyV3Warning` naming the replacement.
 - `SpotifyImplicitGrant(...)`, `util.prompt_for_user_token()` and `get_cached_token()`/`_save_token_info()` on auth managers emit `SpotipyV3Warning`.
 - A `localhost` or non-loopback `http://` redirect URI emits `SpotipyV3Warning` when `SpotifyOAuth`/`SpotifyPKCE` is created (it used to be a log line at login).
-- `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory unless you pass `cache_handler=`.
+- `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory (pass `cache_handler=MemoryCacheHandler()` to switch now).
 - Removed stale warnings: `get_access_token(as_dict=True)` (`as_dict` stays and keeps returning a dict) and `cache_path=`/`username=` on the auth managers.
 - Retrying a POST/PUT/DELETE after a 5xx emits `SpotipyV3Warning` once per process: 3.0 retries 5xx for GET only.
-- Invalid player arguments (`start_playback`, `seek_track`, `repeat`, `volume`, `shuffle`) are still logged and ignored, and now also emit `SpotipyV3Warning`: 3.0 raises `ValueError`.
-- Sleeping more than 60 s for a `Retry-After` emits `SpotipyV3Warning` once per process: 3.0 raises `SpotifyRateLimitError` instead.
+- Invalid player arguments (`start_playback`, `seek_track`, `repeat`, `volume`, `shuffle`) are still ignored, and now emit `SpotipyV3Warning` (in place of the log line): 3.0 raises `ValueError`.
+- Sleeping more than 60 s for a `Retry-After` on a 429 emits `SpotipyV3Warning` once per process: 3.0 raises `SpotifyRateLimitError` instead.
+- The "Retry will occur after" log line appears only when a retry really happens, not when `SpotifyRateLimitError` is raised or the retries are used up.
 - A `CacheHandler` subclass that doesn't implement both `get_cached_token` and `save_token_to_cache` emits `SpotipyV3Warning` when the class is defined, and so do `RedisCacheHandler`/`MemcacheCacheHandler` without `key=`.
 
 ### Behaviour changes

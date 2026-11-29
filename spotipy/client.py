@@ -18,8 +18,10 @@ logger = logging.getLogger(__name__)
 
 
 def _bad_player_argument(message):
-    """2.x logs and ignores the call; spotipy 3.0 raises ValueError instead."""
-    logger.warning(message)
+    """2.x ignores the call; spotipy 3.0 raises ValueError instead.
+
+    One warning per call (it names the problem); 2.26 logged the same text.
+    """
     _deprecation.warn(f"{message}. The call was ignored; spotipy 3.0 raises ValueError "
                       "instead.")
 
@@ -1145,7 +1147,8 @@ class Spotify:
 
             .. deprecated::
             Removed in spotipy 3.0. Use
-            `playlist_is_following(playlist_id, user_ids)` instead.
+            `current_user_saved_items([playlist_uri])` instead, which checks
+            whether the current user follows the playlist.
 
             Parameters:
                 - playlist_owner_id - the user id of the playlist owner
@@ -1154,7 +1157,7 @@ class Spotify:
                     if they follow the playlist. Maximum: 5 ids.
         """
         _deprecation.warn_removed("`user_playlist_is_following(...)`",
-                                  "`playlist_is_following(playlist_id, user_ids)`")
+                                  "`current_user_saved_items([playlist_uri])`")
         return self.playlist_is_following(playlist_id, user_ids)
 
     def playlist_change_details(

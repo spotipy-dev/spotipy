@@ -32,19 +32,21 @@ class PlayerArgumentsTest(unittest.TestCase):
         self.call = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_bad_arguments_still_log_and_return_none_and_now_warn(self):
+    def test_bad_arguments_return_none_and_warn_once_without_a_log_line(self):
         for name, args, kwargs in BAD_PLAYER_CALLS:
             with self.subTest(name, args=args, kwargs=kwargs):
-                with self.assertLogs("spotipy.client", level="WARNING"):
-                    with warnings.catch_warnings(record=True) as caught:
-                        warnings.simplefilter("always")
-                        result = getattr(self.sp, name)(*args, **kwargs)
+                with mock.patch("spotipy.client.logger") as logger, \
+                        warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    result = getattr(self.sp, name)(*args, **kwargs)
+                self.assertEqual(logger.warning.mock_calls, [])  # the warning says it all
                 self.assertIsNone(result)
                 self.call.assert_not_called()
                 caught = [w for w in caught if issubclass(w.category, SpotipyV3Warning)]
                 self.assertEqual(len(caught), 1)
                 self.assertIs(caught[0].category, SpotipyV3Warning)
                 self.assertIn("spotipy 3.0 raises ValueError", str(caught[0].message))
+                self.assertIn(f"{name}():", str(caught[0].message))
                 self.assertEqual(caught[0].filename, __file__)
 
     def test_good_arguments_do_not_warn(self):
