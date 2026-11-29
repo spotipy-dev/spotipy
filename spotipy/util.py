@@ -174,9 +174,19 @@ class Retry(urllib3.Retry):
                 retry_header = retry_header or 0
                 logger.warning("Your application has reached a rate/request limit. "
                                f"Retry will occur after: {retry_header} s")
-        return super().increment(method,
-                                 url,
-                                 response=response,
-                                 error=error,
-                                 _pool=_pool,
-                                 _stacktrace=_stacktrace)
+        new_retry = super().increment(method,
+                                      url,
+                                      response=response,
+                                      error=error,
+                                      _pool=_pool,
+                                      _stacktrace=_stacktrace)
+        # Reached only when a retry will happen (super raises when exhausted).
+        if (response is not None and response.status >= 500
+                and (method or "").upper() != "GET"):
+            _deprecation.warn_once(
+                "retry-5xx-non-get",
+                f"spotipy retried a {method} request after HTTP {response.status}. "
+                "spotipy 3.0 retries 5xx errors for GET only, because retrying a "
+                "write can apply it twice (e.g. add the same tracks twice). "
+                "Retry writes in your own code if you need to.")
+        return new_retry

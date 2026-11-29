@@ -26,6 +26,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - A `localhost` or non-loopback `http://` redirect URI emits `SpotipyV3Warning` when `SpotifyOAuth`/`SpotifyPKCE` is created (it used to be a log line at login).
 - `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory unless you pass `cache_handler=`.
 - Removed stale warnings: `get_access_token(as_dict=True)` (`as_dict` stays and keeps returning a dict) and `cache_path=`/`username=` on the auth managers.
+- Retrying a POST/PUT/DELETE after a 5xx emits `SpotipyV3Warning` once per process: 3.0 retries 5xx for GET only.
 
 ### Behaviour changes
 - `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.
