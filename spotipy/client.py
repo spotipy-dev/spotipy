@@ -17,6 +17,13 @@ from spotipy.util import REQUESTS_SESSION, Retry
 logger = logging.getLogger(__name__)
 
 
+def _bad_player_argument(message):
+    """2.x logs and ignores the call; spotipy 3.0 raises ValueError instead."""
+    logger.warning(message)
+    _deprecation.warn(f"{message}. The call was ignored; spotipy 3.0 raises ValueError "
+                      "instead.")
+
+
 def _country_to_market(method, country, market):
     """Map the deprecated ``country=`` onto ``market=`` (spotipy 3.0 removes it)."""
     if country is None:
@@ -1978,10 +1985,11 @@ class Spotify:
                                 start playing the next song.
         """
         if context_uri is not None and uris is not None:
-            logger.warning("Specify either context uri or uris, not both")
+            _bad_player_argument("start_playback(): specify either context_uri or uris, "
+                                 "not both")
             return
         if uris is not None and not isinstance(uris, list):
-            logger.warning("URIs must be a list")
+            _bad_player_argument("start_playback(): uris must be a list")
             return
         data = {}
         if context_uri is not None:
@@ -2030,7 +2038,7 @@ class Spotify:
                 - device_id - device target for playback
         """
         if not isinstance(position_ms, int):
-            logger.warning("Position_ms must be an integer")
+            _bad_player_argument("seek_track(): position_ms must be an integer")
             return
         return self._put(
             self._append_device_id(
@@ -2046,7 +2054,7 @@ class Spotify:
                 - device_id - device target for playback
         """
         if state not in ["track", "context", "off"]:
-            logger.warning("Invalid state")
+            _bad_player_argument("repeat(): state must be 'track', 'context' or 'off'")
             return
         self._put(
             self._append_device_id(
@@ -2062,10 +2070,11 @@ class Spotify:
                 - device_id - device target for playback
         """
         if not isinstance(volume_percent, int):
-            logger.warning("Volume must be an integer")
+            _bad_player_argument("volume(): volume_percent must be an integer")
             return
         if volume_percent < 0 or volume_percent > 100:
-            logger.warning("Volume must be between 0 and 100, inclusive")
+            _bad_player_argument("volume(): volume_percent must be between 0 and 100, "
+                                 "inclusive")
             return
         self._put(
             self._append_device_id(
@@ -2082,7 +2091,7 @@ class Spotify:
                 - device_id - device target for playback
         """
         if not isinstance(state, bool):
-            logger.warning("state must be a boolean")
+            _bad_player_argument("shuffle(): state must be a boolean")
             return
         state = str(state).lower()
         self._put(
