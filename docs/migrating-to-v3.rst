@@ -107,6 +107,11 @@ What changes in 3.0
        ``seek_track``, ``repeat``, ``volume``, ``shuffle``)
      - passed (2.x ignores the call)
      - valid arguments
+   * - A login spotipy runs itself passes ``state`` to ``get_authorize_url()`` and
+       ``_open_auth_url()``; an override without a ``state`` parameter fails
+     - a subclass's override has no ``state`` parameter (2.27 then runs that
+       login without the random ``state`` check, as in 2.26)
+     - add a ``state=None`` parameter to the override
    * - ``CacheHandler`` becomes an abstract base class
      - a subclass doesn't implement both ``get_cached_token`` and
        ``save_token_to_cache``

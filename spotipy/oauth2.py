@@ -42,32 +42,77 @@ _LOGIN_STATE_METHODS = ("get_authorize_url", "_open_auth_url")
 _ignores_state_cache = {}
 
 
-def _accepts_state(method):
+def _state_kind(method):
+    """How ``method`` takes a ``state``: "keyword", "positional", or None.
+
+    Only a parameter named ``state`` (or ``*args``/``**kwargs``) counts, so a
+    ``state`` never lands in another parameter such as ``show_dialog``.
+    """
     try:
-        signature = inspect.signature(method)
+        parameters = inspect.signature(method).parameters
     except (TypeError, ValueError):
-        return True
+        return "positional"
+    state = parameters.get("state")
+    if state is not None:
+        # First (``(self, state=None)``): positionally, as before. Elsewhere
+        # (``(self, show_dialog=False, state=None)``): by name.
+        first = next(iter(parameters)) == "state"
+        if state.kind == state.KEYWORD_ONLY or (
+                not first and state.kind == state.POSITIONAL_OR_KEYWORD):
+            return "keyword"
+        return "positional"
+    kinds = {parameter.kind for parameter in parameters.values()}
+    if inspect.Parameter.VAR_POSITIONAL in kinds:
+        return "positional"
+    if inspect.Parameter.VAR_KEYWORD in kinds:
+        return "keyword"
+    return None
+
+
+def _call_with_state(method, state):
+    """Call ``method`` with ``state`` in its ``state`` parameter, or without it."""
+    kind = _state_kind(method)
+    if kind == "keyword":
+        return method(state=state)
+    if kind == "positional":
+        return method(state)
+    return method()
+
+
+def _call_as_2_26_passed_state(method, state):
+    """``get_authorize_url(state)`` as SpotifyPKCE/SpotifyImplicitGrant did in 2.26.
+
+    2.26 passed ``state`` positionally, even ``None``. An override with no
+    ``state`` parameter gets it only if it requires an argument (``(self, s)``).
+    """
+    if _state_kind(method) is not None:
+        return _call_with_state(method, state)
     try:
-        signature.bind("state")
+        inspect.signature(method).bind()
     except TypeError:
-        return False
-    return True
+        return method(state)
+    return method()
 
 
 def _ignores_login_state(manager):
-    """True if ``manager``'s class overrides a login method without ``state``.
+    """True if ``manager`` overrides a login method without ``state``.
 
     Such overrides (``def get_authorize_url(self)``) worked in 2.26, which
     called them with no argument; 2.27 keeps that and warns once per class.
+    The answer is cached per class, unless the method is set on the instance.
     """
     cls = type(manager)
-    key = (cls,) + tuple(inspect.getattr_static(cls, name, None)
-                         for name in _LOGIN_STATE_METHODS)
-    names = _ignores_state_cache.get(key)
+    on_instance = getattr(manager, "__dict__", {})
+    key = None
+    if not any(name in on_instance for name in _LOGIN_STATE_METHODS):
+        key = (cls,) + tuple(inspect.getattr_static(cls, name, None)
+                             for name in _LOGIN_STATE_METHODS)
+    names = _ignores_state_cache.get(key) if key is not None else None
     if names is None:
         names = tuple(name for name in _LOGIN_STATE_METHODS
-                      if not _accepts_state(getattr(manager, name)))
-        _ignores_state_cache[key] = names
+                      if _state_kind(getattr(manager, name)) is None)
+        if key is not None:
+            _ignores_state_cache[key] = names
     if names:
         _deprecation.warn_once(
             f"login-state-override:{cls.__module__}.{cls.__qualname__}",
@@ -159,7 +204,7 @@ class SpotifyAuthBase:
         method = getattr(self, name)
         if _ignores_login_state(self):
             return method()
-        return method(state)
+        return _call_with_state(method, state)
 
     @property
     def client_id(self):
@@ -498,7 +543,10 @@ class SpotifyOAuth(SpotifyAuthBase):
 
     def _open_auth_url(self, state=None):
         # Without a state, call it as 2.26 did, so an override without one works.
-        auth_url = self.get_authorize_url() if state is None else self.get_authorize_url(state)
+        if state is None:
+            auth_url = self.get_authorize_url()
+        else:
+            auth_url = _call_with_state(self.get_authorize_url, state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {redact_state(auth_url)} in your browser")
@@ -816,8 +864,8 @@ class SpotifyPKCE(SpotifyAuthBase):
         return f"{self.OAUTH_AUTHORIZE_URL}?{urlparams}"
 
     def _open_auth_url(self, state=None):
-        # Without a state, call it as 2.26 did, so an override without one works.
-        auth_url = self.get_authorize_url() if state is None else self.get_authorize_url(state)
+        # 2.26 passed ``state`` (even None) on; keep that for overrides.
+        auth_url = _call_as_2_26_passed_state(self.get_authorize_url, state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {redact_state(auth_url)} in your browser")
@@ -1216,8 +1264,8 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
                                                    "token_type", "expires_in"])
 
     def _open_auth_url(self, state=None):
-        # Without a state, call it as 2.26 did, so an override without one works.
-        auth_url = self.get_authorize_url() if state is None else self.get_authorize_url(state)
+        # 2.26 passed ``state`` (even None) on; keep that for overrides.
+        auth_url = _call_as_2_26_passed_state(self.get_authorize_url, state)
         try:
             webbrowser.open(auth_url)
             logger.info(f"Opened {redact_state(auth_url)} in your browser")
