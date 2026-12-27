@@ -11,6 +11,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- Allow SpotifyOAuth to reauthorize after a cached refresh token is revoked.
 
 ### Removed
 
