@@ -11,6 +11,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- Reuse cached PKCE tokens without a scope field when no scopes were requested.
 
 ### Removed
 
