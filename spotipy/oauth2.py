@@ -346,9 +346,13 @@ class SpotifyOAuth(SpotifyAuthBase):
             return None
 
         if self.is_token_expired(token_info):
-            token_info = self.refresh_access_token(
-                token_info["refresh_token"]
-            )
+            try:
+                token_info = self.refresh_access_token(token_info["refresh_token"])
+            except SpotifyOauthError as exc:
+                if exc.error == "invalid_grant":
+                    # A revoked refresh token requires a new authorization code.
+                    return None
+                raise
 
         return token_info
 

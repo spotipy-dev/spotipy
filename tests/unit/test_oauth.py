@@ -46,6 +46,23 @@ def _make_pkceauth(*args, **kwargs):
 
 
 class OAuthCacheTest(unittest.TestCase):
+    def test_revoked_refresh_token_allows_reauthorization(self):
+        cache = MemoryCacheHandler(_make_fake_token(1, 3600, ""))
+        auth = _make_oauth(cache_handler=cache)
+        revoked = SpotifyOauthError("revoked", error="invalid_grant")
+        with patch.object(auth, "refresh_access_token", side_effect=revoked), \
+                patch.object(auth._session, "post") as post:
+            post.return_value.json.return_value = _make_fake_token(1, 3600, "")
+            post.return_value.json.return_value["access_token"] = "NEW"
+            self.assertEqual(auth.get_access_token(code="code", as_dict=False), "NEW")
+            self.assertEqual(cache.get_cached_token()["access_token"], "NEW")
+
+    def test_other_refresh_errors_propagate(self):
+        auth = _make_oauth()
+        error = SpotifyOauthError("invalid client", error="invalid_client")
+        with patch.object(auth, "refresh_access_token", side_effect=error):
+            with self.assertRaises(SpotifyOauthError):
+                auth.validate_token(_make_fake_token(1, 3600, ""))
 
     @patch.multiple(SpotifyOAuth,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
