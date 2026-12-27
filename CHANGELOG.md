@@ -11,6 +11,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- Tutorial: mention that the Web API requires a Premium subscription.
 - Preserve the final HTTP status and error message when retries run out.
 
 ### Removed
