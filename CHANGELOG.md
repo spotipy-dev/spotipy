@@ -11,6 +11,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- Preserve the final HTTP status and error message when retries run out.
 
 ### Removed
 
