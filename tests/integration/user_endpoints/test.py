@@ -87,9 +87,8 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         self.assertGreaterEqual(len(playlists['items']), 1)
         self.assertLessEqual(len(playlists['items']), 10)
 
-    @unittest.skip("playlist_is_following crashes before 2.26.1 (#1211), and "
-                   "DELETE /playlists/{id}/followers is gone for Personal-tier apps "
-                   "(2.27 moves it to /me/library)")
+    @unittest.skip("DELETE /playlists/{id}/followers is gone for Personal-tier apps "
+                   "(2.27 moves unfollowing to /me/library)")
     def test_current_user_follow_playlist(self):
         playlist_to_follow_id = '4erXB04MxwRAVqcUEpu30O'
         self.spotify.current_user_follow_playlist(playlist_to_follow_id)
