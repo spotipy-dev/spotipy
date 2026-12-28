@@ -276,19 +276,20 @@ class SpotifyAuthBase:
             self._session.close()
 
 
-def _check_pasted_state(auth_manager, expected_state, state):
-    """Check the state in a pasted redirect URL.
+def _check_pasted_state(auth_manager, expected_state, state, source="pasted redirect URL"):
+    """Check the state returned by a login (a pasted redirect URL or the local callback).
 
-    2.26 accepted a pasted URL without a state when the caller hadn't set one.
-    2.27 generates a state itself, so a URL without one is still accepted, with
-    a warning; 3.0 requires it. A different state always raises.
+    2.26 accepted a login without a state when the caller hadn't set one, for
+    example after opening their own ``get_authorize_url()``. 2.27 generates a
+    state itself, so a login without one is still accepted, with a warning;
+    3.0 requires it. A different state always raises.
     """
     if expected_state is None or state == expected_state:
         return
     if state is None and auth_manager.state is None:
         _deprecation.warn(
-            "The pasted redirect URL has no `state`; spotipy 3.0 will refuse it. "
-            "Paste the full URL you were redirected to.")
+            f"The {source} has no `state`; spotipy 3.0 will refuse it. "
+            "Open the login URL spotipy prints or opens, not one built separately.")
         return
     raise SpotifyStateError(expected_state, state)
 
@@ -599,8 +600,7 @@ class SpotifyOAuth(SpotifyAuthBase):
 
         if server.error is not None:
             raise server.error
-        if expected_state is not None and server.state != expected_state:
-            raise SpotifyStateError(expected_state, server.state)
+        _check_pasted_state(self, expected_state, server.state, source="login callback")
         return server.auth_code
 
     def get_auth_response(self, open_browser=None):
@@ -929,8 +929,7 @@ class SpotifyPKCE(SpotifyAuthBase):
 
         if server.error is not None:
             raise SpotifyOauthError(f"Received error from OAuth server: {server.error}")
-        if expected_state is not None and server.state != expected_state:
-            raise SpotifyStateError(expected_state, server.state)
+        _check_pasted_state(self, expected_state, server.state, source="login callback")
         return server.auth_code
 
     def _get_auth_response_interactive(self, open_browser=False):

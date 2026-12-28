@@ -117,8 +117,20 @@ class DefaultStateTest(QuietTestCase):
                     with self.assertRaises(SpotifyStateError):
                         manager._get_auth_response_local_server(8080)
 
-    def test_local_server_rejects_a_missing_state(self):
+    def test_local_server_accepts_a_missing_state_with_a_warning(self):
+        # 2.26 accepted a callback without a state (e.g. after the caller opened
+        # their own get_authorize_url()); 2.27 keeps that with a warning.
         for manager in _managers():
+            with self.subTest(type(manager).__name__), \
+                    mock.patch.object(type(manager), "_open_auth_url"), \
+                    mock.patch("spotipy.oauth2.start_local_http_server",
+                               return_value=FakeServer(None)):
+                with self.assertWarns(SpotipyV3Warning) as warned:
+                    self.assertEqual(manager._get_auth_response_local_server(8080), "CODE")
+                self.assertIn("login callback", str(warned.warning))
+
+    def test_local_server_missing_state_raises_when_caller_set_one(self):
+        for manager in _managers(state="wxyz"):
             with self.subTest(type(manager).__name__), \
                     mock.patch.object(type(manager), "_open_auth_url"), \
                     mock.patch("spotipy.oauth2.start_local_http_server",

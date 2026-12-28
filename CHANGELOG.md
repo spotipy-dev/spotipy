@@ -43,7 +43,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 ### Behaviour changes
 - `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.
 - `SpotifyOAuth()` and `SpotifyPKCE()` without any redirect URI (no `redirect_uri=`, no `SPOTIPY_REDIRECT_URI`) no longer raise: they use `http://127.0.0.1:8080/callback`.
-- The logins spotipy runs itself (local server, pasted URL) now send a random `state` and check it when the browser comes back, unless you passed your own `state`. A pasted URL with no `state` at all is still accepted, with a `SpotipyV3Warning` (3.0 refuses it); a different `state` raises `SpotifyStateError`.
+- The logins spotipy runs itself (local server, pasted URL) now send a random `state` and check it when the browser comes back, unless you passed your own `state`. A login that comes back with no `state` at all (a pasted URL, or the local callback after you opened your own `get_authorize_url()`) is still accepted, with a `SpotipyV3Warning` (3.0 refuses it); a different `state` raises `SpotifyStateError`.
 - A login now prints the redirect URI and a "Waiting for authentication..." line to stderr.
 - `DeprecationWarning`s for Spotify-deprecated endpoints now point at your code instead of into spotipy, so Python shows them in plain scripts (it hides `DeprecationWarning`s raised outside `__main__`).
 - A subclass that overrides `get_authorize_url()` or `_open_auth_url()` without a `state` parameter keeps the 2.26 login (no generated `state`) and gets a `SpotipyV3Warning`: spotipy 3.0 passes `state` to both, so the override must accept it.

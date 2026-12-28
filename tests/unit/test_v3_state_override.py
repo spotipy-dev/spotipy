@@ -153,9 +153,10 @@ class NormalInstancesUnchangedTest(unittest.TestCase):
                     self.assertEqual(manager._get_auth_response_local_server(8080), "CODE")
                 self.assertEqual(_query(browser.call_args[0][0])["state"], "generated")
                 self.assertEqual(_v3(caught), [])
+                # A wrong state raises (a missing one only warns, for 2.26 compatibility).
                 with mock.patch("spotipy.oauth2.webbrowser.open"), \
                         mock.patch("spotipy.oauth2.start_local_http_server",
-                                   return_value=FakeServer(None)):
+                                   return_value=FakeServer("forged")):
                     with self.assertRaises(SpotifyStateError):
                         manager._get_auth_response_local_server(8080)
 
@@ -165,9 +166,10 @@ class NormalInstancesUnchangedTest(unittest.TestCase):
                 return SpotifyOAuth.get_authorize_url(self, state)
 
         manager = _instance(WithState)
+        # The generated state is still checked: a wrong one raises.
         with mock.patch("spotipy.oauth2.webbrowser.open"), \
                 mock.patch("spotipy.oauth2.start_local_http_server",
-                           return_value=FakeServer(None)), \
+                           return_value=FakeServer("forged")), \
                 warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             with self.assertRaises(SpotifyStateError):
