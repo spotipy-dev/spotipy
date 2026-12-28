@@ -128,6 +128,8 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         pl = self.spotify.playlist(self.new_playlist['id'])
         self.assertEqual(pl["items"]["total"], 0)
 
+    @unittest.skip("sends 500 requests to trigger Spotify's rate limit, which uses up the "
+                   "developer account's shared quota; retries are covered by unit tests")
     def test_max_retries_reached_post(self):
         import concurrent.futures
         max_workers = 100
