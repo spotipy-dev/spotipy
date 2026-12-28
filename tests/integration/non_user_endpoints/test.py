@@ -70,6 +70,7 @@ class AuthTestSpotipy(unittest.TestCase):
     @classmethod
     def setUpClass(self):
         self.spotify = Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials())
         self.spotify.trace = False
 
@@ -303,7 +304,7 @@ class AuthTestSpotipy(unittest.TestCase):
 
     def test_search_timeout(self):
         client_credentials_manager = SpotifyClientCredentials()
-        sp = spotipy.Spotify(requests_timeout=0.01,
+        sp = spotipy.Spotify(max_retry_after=30, requests_timeout=0.01,
                              client_credentials_manager=client_credentials_manager)
 
         # depending on the timing or bandwidth, this raises a timeout or connection error
@@ -313,6 +314,7 @@ class AuthTestSpotipy(unittest.TestCase):
     @unittest.skip("flaky test, need a better method to test retries")
     def test_max_retries_reached_get(self):
         spotify_no_retry = Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials(),
             retries=0)
         i = 0
@@ -422,6 +424,7 @@ class AuthTestSpotipy(unittest.TestCase):
         sess = requests.Session()
         sess.headers["user-agent"] = "spotipy-test"
         with_custom_session = spotipy.Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials(),
             requests_session=sess)
         track = with_custom_session.track(self.creep_id)
@@ -430,6 +433,7 @@ class AuthTestSpotipy(unittest.TestCase):
 
     def test_force_no_requests_session(self):
         with_no_session = spotipy.Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials(),
             requests_session=False)
         self.assertNotIsInstance(with_no_session._session, requests.Session)
