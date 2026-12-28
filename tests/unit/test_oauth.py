@@ -405,6 +405,16 @@ class TestSpotifyImplicitGrant(unittest.TestCase):
 
 
 class SpotifyPKCECacheTest(unittest.TestCase):
+    def test_cached_token_without_scope(self):
+        token = _make_fake_token(1, 3600, None)
+        del token["scope"]
+        cache = MemoryCacheHandler(token)
+        auth = _make_pkceauth(cache_handler=cache)
+        with patch.object(auth, "is_token_expired", return_value=False):
+            self.assertEqual(auth.validate_token(cache.get_cached_token()), token)
+
+        scoped = _make_pkceauth(scope="playlist-read-private")
+        self.assertIsNone(scoped.validate_token(token))
 
     @patch.multiple(SpotifyPKCE,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
