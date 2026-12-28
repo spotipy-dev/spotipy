@@ -481,7 +481,6 @@ class Spotify:
                            from_token. Default: ``US``.
         """
 
-        _deprecation.warn_spotify_deprecated("artist_top_tracks(...)")
         market = _country_to_market("artist_top_tracks", country, market)
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid + "/top-tracks", market=market or "US")
@@ -684,7 +683,6 @@ class Spotify:
             Parameters:
                 - user - the id of the usr
         """
-        _deprecation.warn_spotify_deprecated("user(...)")
         return self._get("users/" + self._get_user_id(user))
 
     def current_user_playlists(self, limit=50, offset=0):
@@ -862,10 +860,11 @@ class Spotify:
                 - user - the id of the usr
                 - limit  - the number of items to return
                 - offset - the index of the first item to return
+
+            For the current user's playlists, use ``current_user_playlists(...)``.
+            Spotify doesn't offer this endpoint to Personal-tier apps created since
+            Feb 2026; see the "Endpoints and app tiers" docs page.
         """
-        _deprecation.warn_spotify_deprecated(
-            "user_playlists(...)",
-            "For the current user's playlists, use `current_user_playlists(...)`.")
         return self._get(
             f"users/{self._get_user_id(user)}/playlists", limit=limit, offset=offset
         )
@@ -1741,7 +1740,6 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        _deprecation.warn_spotify_deprecated("new_releases(...)")
         return self._get(
             "browse/new-releases", country=country, limit=limit, offset=offset
         )
@@ -1757,7 +1755,6 @@ class Spotify:
                   language code and an ISO 3166-1 alpha-2 country code, joined
                   by an underscore.
         """
-        _deprecation.warn_spotify_deprecated("category(...)")
         return self._get(
             "browse/categories/" + category_id,
             country=country,
@@ -1780,7 +1777,6 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        _deprecation.warn_spotify_deprecated("categories(...)")
         return self._get(
             "browse/categories",
             country=country,

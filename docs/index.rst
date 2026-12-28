@@ -32,6 +32,7 @@ spotipy 3.0 is coming. Version 2.27 warns about everything that changes; pin
    :maxdepth: 1
 
    migrating-to-v3
+   app-tiers
 
 
 Getting Started
