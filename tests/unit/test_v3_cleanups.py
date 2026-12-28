@@ -252,3 +252,10 @@ class ReviewFollowUpTest(unittest.TestCase):
         _, msgs, _ = v3_warnings(getattr, SpotifyRateLimitError(retry_after=5), "code")
         self.assertEqual(len(msgs), 1)
         self.assertIn("`http_status`", msgs[0])
+
+    def test_current_user_uses_a_mocked_me(self):
+        sp = spotipy.Spotify(auth="T")
+        with mock.patch.object(sp, "me", return_value={"id": "instance-mock"}):
+            self.assertEqual(sp.current_user(), {"id": "instance-mock"})
+        with mock.patch.object(spotipy.Spotify, "me", return_value={"id": "class-mock"}):
+            self.assertEqual(sp.current_user(), {"id": "class-mock"})
