@@ -224,6 +224,7 @@ class Spotify:
             read=False,
             allowed_methods=frozenset(['GET', 'POST', 'PUT', 'DELETE']),
             status=self.status_retries,
+            raise_on_status=False,  # Let raise_for_status handle the final response.
             backoff_factor=self.backoff_factor,
             status_forcelist=self.status_forcelist)
 

@@ -29,6 +29,10 @@ Add your changes below.
 - `artist_albums()` default `limit` is now 10, Spotify's maximum since February 2026 (#1232).
 - `python_requires` now accepts Python 3.8.0 (`>=3.8` instead of `>3.8`).
 - User ids are now URL-encoded as a single path segment in `user`, `user_playlist` (without a playlist id), `user_playlists`, `user_playlist_create` and `user_playlist_remove_specific_occurrences_of_tracks`, and `""`, `"."` and `".."` raise `SpotifyException` (400). Before, a value such as `"../me"` could reach a different endpoint. Thanks to Nuryudi BREAKDOWN (bakayaroww) for the report.
+- Tutorial: mention that the Web API requires a Premium subscription (#1233).
+- `SpotifyPKCE` reuses a cached token without a scope field when no scopes were requested, instead of asking to log in every time (#864).
+- When retries run out, the final HTTP status and Spotify's error message are kept, instead of a generic 429 (#805).
+- `RedisCacheHandler` and `MemcacheCacheHandler` treat a cached value that isn't valid JSON as a cache miss instead of crashing (#1245).
 
 ### Removed
 

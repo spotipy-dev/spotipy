@@ -826,9 +826,7 @@ class SpotifyPKCE(SpotifyAuthBase):
             return None
 
         # if scopes don't match, then bail
-        if "scope" not in token_info or not self._is_scope_subset(
-                self.scope, token_info["scope"]
-        ):
+        if not self._is_scope_subset(self.scope, token_info.get("scope")):
             return None
 
         if self.is_token_expired(token_info):

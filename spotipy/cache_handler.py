@@ -346,15 +346,17 @@ class RedisCacheHandler(CacheHandler):
         self.key = key if key else 'token_info'
 
     def get_cached_token(self):
-        token_info = None
         try:
             token_info = self.redis.get(self.key)
             if token_info:
                 return json.loads(token_info)
-        except RedisError as e:
+        except (RedisError, ValueError) as e:
+            # ValueError covers a cached value that is not valid JSON
+            # (e.g. written by another app sharing the same key), which
+            # should be treated as a cache miss like CacheFileHandler does.
             logger.warning(f"Error getting token from cache: {e}")
 
-        return token_info
+        return None
 
     def save_token_to_cache(self, token_info):
         try:
@@ -384,7 +386,10 @@ class MemcacheCacheHandler(CacheHandler):
             token_info = self.memcache.get(self.key)
             if token_info:
                 return json.loads(token_info.decode())
-        except MemcacheError as e:
+        except (MemcacheError, ValueError) as e:
+            # ValueError covers a cached value that is not valid JSON
+            # (e.g. written by another app sharing the same key), which
+            # should be treated as a cache miss like CacheFileHandler does.
             logger.warning(f"Error getting token to cache: {e}")
 
     def save_token_to_cache(self, token_info):
