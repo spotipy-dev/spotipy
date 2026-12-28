@@ -2,6 +2,8 @@ import os
 import unittest
 from unittest.mock import patch
 
+import requests
+
 from spotipy import CLIENT_CREDS_ENV_VARS as CCEV
 from spotipy import (Spotify, SpotifyException, SpotifyImplicitGrant,
                      SpotifyPKCE, prompt_for_user_token)
@@ -89,18 +91,18 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
 
     def test_current_user_follow_playlist(self):
         playlist_to_follow_id = '4erXB04MxwRAVqcUEpu30O'
-        self.spotify.current_user_follow_playlist(playlist_to_follow_id)
-        follows = self.spotify.playlist_is_following(
-            playlist_to_follow_id, [self.username])
-
-        self.assertTrue(len(follows) == 1, 'proper follows length')
-        self.assertTrue(follows[0], 'is following')
+        uri = 'spotify:playlist:' + playlist_to_follow_id
+        try:
+            self.spotify.current_user_follow_playlist(playlist_to_follow_id)
+        except SpotifyException as e:
+            # Spotify quirk (checked 28 Dec 2026): following a playlist through
+            # /me/library returns 500 although the follow succeeds.
+            self.assertEqual(e.http_status, 500)
+        # Check through /me/library: playlist_is_following(user_ids=...) is
+        # Business-tier only since Feb 2026.
+        self.assertEqual(self.spotify.current_user_saved_items([uri]), [True])
         self.spotify.current_user_unfollow_playlist(playlist_to_follow_id)
-
-        follows = self.spotify.playlist_is_following(
-            playlist_to_follow_id, [self.username])
-        self.assertTrue(len(follows) == 1, 'proper follows length')
-        self.assertFalse(follows[0], 'is no longer following')
+        self.assertEqual(self.spotify.current_user_saved_items([uri]), [False])
 
     def test_playlist_replace_items(self):
         # add tracks to playlist
@@ -201,11 +203,14 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         dog_base64 = helpers.get_as_base64(large_image)
         try:
             self.spotify.playlist_upload_cover_image(self.new_playlist_uri, dog_base64)
-        except Exception as e:
-            self.assertIsInstance(e, SpotifyException)
+        except SpotifyException as e:
             self.assertEqual(e.http_status, 413)
             return
-        self.fail()
+        except requests.exceptions.ConnectionError:
+            # Spotify sometimes drops the connection on an oversized upload
+            # instead of answering 413 (seen in CI, 28 Dec 2026).
+            return
+        self.fail("an oversized cover image was accepted")
 
     @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_deprecated_starred(self):
