@@ -15,6 +15,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- User ids are now URL-encoded as a single path segment in `user`, `user_playlist` (without a playlist id), `user_playlists`, `user_playlist_create` and `user_playlist_remove_specific_occurrences_of_tracks`, and `""`, `"."` and `".."` raise `SpotifyException` (400). Before, a value such as `"../me"` could reach a different endpoint. Thanks to Nuryudi BREAKDOWN (bakayaroww) for the report.
 
 ### Removed
 
