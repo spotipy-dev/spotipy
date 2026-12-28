@@ -17,12 +17,12 @@ class SpotifyException(SpotifyBaseException):
 
     def __str__(self):
         return (f"http status: {self.http_status}, "
-                f"code: {self._code} - {self.msg}, "
+                f"code: {getattr(self, '_code', -1)} - {self.msg}, "
                 f"reason: {self.reason}")
 
     @property
     def code(self):
-        """Always -1 for HTTP errors; removed in spotipy 3.0 (use ``http_status``)."""
+        """Usually -1; removed in spotipy 3.0 (use ``http_status``)."""
         from spotipy import _deprecation  # avoid an import cycle
         _deprecation.warn_removed("`SpotifyException.code`", "`http_status`")
         return self._code

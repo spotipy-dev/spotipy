@@ -157,3 +157,98 @@ class OAuthErrorAliasTest(unittest.TestCase):
     def test_new_name_catches_state_errors(self):
         with self.assertRaises(SpotifyOAuthError):
             raise SpotifyStateError("expected", "received")
+
+
+class ReviewFollowUpTest(unittest.TestCase):
+    """Cases from the independent review of the clean-up warnings."""
+
+    def test_get_access_token_warning_points_at_the_caller(self):
+        manager = managers()[1]
+        _, _, caught = v3_warnings(manager.get_access_token)
+        v3 = [w for w in caught if w.category is SpotipyV3Warning]
+        self.assertEqual(v3[0].filename, __file__)
+
+    def test_warns_only_once_per_process(self):
+        manager = managers()[1]
+        saved = set(_deprecation._warned_keys)
+        _deprecation._warned_keys.clear()
+        self.addCleanup(_deprecation._warned_keys.update, saved)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            manager.get_access_token()
+            manager.get_access_token()
+        self.assertEqual(len([w for w in caught if w.category is SpotipyV3Warning]), 1)
+
+    def test_positional_as_dict(self):
+        oauth, creds = managers()[1], managers()[0]
+        result, msgs, _ = v3_warnings(oauth.get_access_token, None, True)
+        self.assertEqual(result["access_token"], "A")
+        self.assertIn("as_dict=True", msgs[0])
+        result, msgs, _ = v3_warnings(creds.get_access_token, False)
+        self.assertEqual((result, msgs), ("A", []))
+
+    def test_subclass_calling_super_through_spotify_is_quiet(self):
+        class MyOAuth(SpotifyOAuth):
+            def get_access_token(self, code=None, as_dict=True, check_cache=True):
+                return super().get_access_token(code, as_dict, check_cache)
+
+        manager = MyOAuth("id", "secret", REDIRECT, cache_handler=MemoryCacheHandler(dict(TOKEN)))
+        sp = spotipy.Spotify(auth_manager=manager)
+        headers, msgs, _ = v3_warnings(sp._auth_headers)
+        self.assertEqual(headers, {"Authorization": "Bearer A"})
+        self.assertEqual(msgs, [])
+
+    def test_legacy_manager_without_as_dict(self):
+        class Legacy:
+            def get_access_token(self):
+                return "L"
+
+        sp = spotipy.Spotify(auth_manager=Legacy())
+        headers, msgs, _ = v3_warnings(sp._auth_headers)
+        self.assertEqual(headers, {"Authorization": "Bearer L"})
+        self.assertEqual(msgs, [])
+
+    def test_pkce_through_spotify_is_quiet(self):
+        pkce = SpotifyPKCE("id", REDIRECT, cache_handler=MemoryCacheHandler(dict(TOKEN)))
+        headers, msgs, _ = v3_warnings(spotipy.Spotify(auth_manager=pkce)._auth_headers)
+        self.assertEqual(headers, {"Authorization": "Bearer A"})
+        self.assertEqual(msgs, [])
+
+    def test_prompt_for_user_token_has_no_dict_warning(self):
+        with mock.patch.object(SpotifyOAuth, "validate_token", return_value=None), \
+                mock.patch.object(SpotifyOAuth, "get_auth_response", return_value="CODE"), \
+                mock.patch.object(SpotifyOAuth, "_token_info", return_value=dict(TOKEN)):
+            token, msgs, _ = v3_warnings(spotipy.util.prompt_for_user_token, "u", "scope",
+                                         client_id="id", client_secret="s",
+                                         redirect_uri=REDIRECT)
+        self.assertEqual(token, "A")
+        self.assertFalse([m for m in msgs if "get_token_info" in m], msgs)
+
+    def test_current_user_uses_an_overridden_me(self):
+        class MySpotify(spotipy.Spotify):
+            def me(self):
+                return {"id": "overridden"}
+
+        result, msgs, _ = v3_warnings(MySpotify(auth="T").current_user)
+        self.assertEqual(result, {"id": "overridden"})
+        self.assertEqual(msgs, [])
+
+    def test_exception_code_setter_pickle_and_copy_are_quiet(self):
+        import copy
+        import pickle
+
+        def roundtrips():
+            error = SpotifyException(404, -1, "nf")
+            error.code = 7
+            return (pickle.loads(pickle.dumps(error))._code, copy.copy(error)._code,
+                    copy.deepcopy(error)._code, str(error))
+
+        result, msgs, _ = v3_warnings(roundtrips)
+        self.assertEqual(result[:3], (7, 7, 7))
+        self.assertIn("code: 7", result[3])
+        self.assertEqual(msgs, [])
+
+    def test_rate_limit_error_code_warns(self):
+        _, msgs, _ = v3_warnings(getattr, SpotifyRateLimitError(retry_after=5), "code")
+        self.assertEqual(len(msgs), 1)
+        self.assertIn("`http_status`", msgs[0])

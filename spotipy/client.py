@@ -1375,6 +1375,8 @@ class Spotify:
     def current_user(self):
         """ Get detailed profile information about the current user.
         """
+        if type(self).me is not Spotify.me:
+            return self.me()  # 2.x: a subclass or mock overriding me() is still used
         return self._get("me/")
 
     def current_user_playing_track(self, market=None, additional_types=("track",)):

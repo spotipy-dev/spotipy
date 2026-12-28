@@ -173,7 +173,14 @@ def _ensure_value(value, env_key):
     return _val
 
 
-_AS_DICT_UNSET = object()
+class _AsDictUnset:
+    """Default for ``as_dict``: returns the dict, with a 3.0 warning."""
+
+    def __repr__(self):
+        return "True"
+
+
+_AS_DICT_UNSET = _AsDictUnset()
 
 
 def _as_dict_or_warn(as_dict):

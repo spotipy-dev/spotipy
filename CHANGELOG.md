@@ -38,7 +38,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - `SpotifyImplicitGrant(...)`, `util.prompt_for_user_token()` and `get_cached_token()`/`_save_token_info()` on auth managers emit `SpotipyV3Warning`.
 - A `localhost` or non-loopback `http://` redirect URI emits `SpotipyV3Warning` when `SpotifyOAuth`/`SpotifyPKCE` is created (it used to be a log line at login).
 - `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory (pass `cache_handler=MemoryCacheHandler()` to switch now).
-- Removed stale warnings: `get_access_token(as_dict=True)` (`as_dict` stays and keeps returning a dict) and `cache_path=`/`username=` on the auth managers.
+- Removed stale warnings: `cache_path=`/`username=` on the auth managers (they stay in 3.0).
 - Retrying a POST/PUT/DELETE after a 5xx emits `SpotipyV3Warning` once per process: 3.0 retries 5xx for GET only.
 - Invalid player arguments (`start_playback`, `seek_track`, `repeat`, `volume`, `shuffle`) are still ignored, and now emit `SpotipyV3Warning` (in place of the log line): 3.0 raises `ValueError`.
 - Sleeping more than 60 s for a `Retry-After` on a 429 emits `SpotipyV3Warning` once per process: 3.0 raises `SpotifyRateLimitError` instead.
