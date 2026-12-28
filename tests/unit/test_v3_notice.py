@@ -21,7 +21,7 @@ class V3NoticeTest(unittest.TestCase):
                 Spotify(auth="T")
         notices = [r for r in logs.output if "spotipy 3.0 is coming" in r]
         self.assertEqual(len(notices), 1)
-        if sys.version_info >= (3, 10):
+        if sys.version_info >= (3, 11):
             self.assertIn("pin `spotipy<3`", notices[0])
         else:
             self.assertNotIn("pin `spotipy<3`", notices[0])

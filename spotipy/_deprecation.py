@@ -75,11 +75,11 @@ def show_v3_notice():
     _notice_shown = True
     if os.getenv("SPOTIPY_NO_V3_NOTICE", "").strip().lower() in ("1", "true", "yes"):
         return
-    if sys.version_info < (3, 10):
+    if sys.version_info < (3, 11):
         message = ("spotipy 3.0 is coming: run your code with warnings shown to see "
                    "what changes; migration guide: "
                    f"{MIGRATION_GUIDE_URL}. Python {sys.version_info[0]}.{sys.version_info[1]} "
-                   "stays on spotipy 2.x: spotipy 3.0 needs Python 3.10 or newer")
+                   "stays on spotipy 2.x: spotipy 3.0 needs Python 3.11 or newer")
     else:
         message = ("spotipy 3.0 is coming: run your code with warnings shown to see "
                    "what changes; pin `spotipy<3` to stay on 2.x; migration guide: "

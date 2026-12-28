@@ -44,7 +44,7 @@ To get started, [install spotipy](#installation), create a new account or log in
 
 ```python
 import spotipy
-from spotipy.oauth2 import SpotifyClientCredentials
+from spotipy import SpotifyClientCredentials
 
 sp = spotipy.Spotify(auth_manager=SpotifyClientCredentials(client_id="YOUR_APP_CLIENT_ID",
                                                            client_secret="YOUR_APP_CLIENT_SECRET"))
@@ -72,7 +72,7 @@ A redirect URI must be added to your application at [My Dashboard](https://devel
 
 ```python
 import spotipy
-from spotipy.oauth2 import SpotifyOAuth
+from spotipy import SpotifyOAuth
 
 sp = spotipy.Spotify(auth_manager=SpotifyOAuth(client_id="YOUR_APP_CLIENT_ID",
                                                client_secret="YOUR_APP_CLIENT_SECRET",

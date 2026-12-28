@@ -9,10 +9,11 @@ names what to use instead.
   shows them by default. Each one points at the line of your code that
   triggers it.
 - To find them all, run your code or your test suite with
-  ``python -W error::spotipy.SpotipyV3Warning``: every warning becomes an error
-  with a traceback.
-- To stay on 2.x for now, pin ``spotipy<3``. Python 3.8 and 3.9 stay on 2.x:
-  spotipy 3.0 needs Python 3.10 or newer.
+  ``python -W error::FutureWarning``: every warning becomes an error with a
+  traceback. (``-W`` only accepts built-in warning classes; in code or pytest
+  settings you can filter on ``spotipy.SpotipyV3Warning`` itself.)
+- To stay on 2.x for now, pin ``spotipy<3``. Python 3.8, 3.9 and 3.10 stay on 2.x:
+  spotipy 3.0 needs Python 3.11 or newer.
 - When the first ``Spotify`` client is created, spotipy logs a one-time
   "spotipy 3.0 is coming" notice. Set ``SPOTIPY_NO_V3_NOTICE=1`` to hide it.
 
@@ -128,6 +129,10 @@ What changes in 3.0
    * - ``redis`` becomes an optional extra
      - (no warning: anyone using ``RedisCacheHandler`` already has it)
      - ``pip install spotipy[redis]``
+   * - The ``spotipy.oauth2`` and ``spotipy.cache_handler`` modules are removed
+     - (no warning: in 2.x they are the real modules)
+     - ``from spotipy import SpotifyOAuth, CacheFileHandler, ...``, which works
+       in 2.x too
 
 Methods that Spotify deprecated (``audio_features``, ``recommendations``,
 ``featured_playlists`` and others) emit a ``DeprecationWarning`` instead: they

@@ -44,7 +44,7 @@ C. In that folder, create a Python file named main.py. You can create the file d
 D. Paste the following code into your main.py file:
 ```
 import spotipy
-from spotipy.oauth2 import SpotifyOAuth
+from spotipy import SpotifyOAuth
 
 sp = spotipy.Spotify(auth_manager=SpotifyOAuth(client_id="YOUR_APP_CLIENT_ID",
                                                client_secret="YOUR_APP_CLIENT_SECRET",

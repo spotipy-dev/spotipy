@@ -80,7 +80,7 @@ To support the **Client Authorization Code Flow** *Spotipy* provides a
 class SpotifyOAuth that can be used to authenticate requests like so::
 
     import spotipy
-    from spotipy.oauth2 import SpotifyOAuth
+    from spotipy import SpotifyOAuth
 
     scope = "user-library-read"
 
@@ -145,7 +145,7 @@ class SpotifyClientCredentials that can be used to authenticate requests like so
 
 
     import spotipy
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     auth_manager = SpotifyClientCredentials()
     sp = spotipy.Spotify(auth_manager=auth_manager)
@@ -211,7 +211,7 @@ Here is an example of using *Spotipy* to list the
 names of all the albums released by the artist 'Birdy'::
 
     import spotipy
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     birdy_uri = 'spotify:artist:2WX2uTcsvV5OnS0inACecP'
     spotify = spotipy.Spotify(client_credentials_manager=SpotifyClientCredentials())
@@ -229,7 +229,7 @@ Here's another example showing how to get 30 second samples and cover art
 for the top 10 tracks for Led Zeppelin::
 
     import spotipy
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     lz_uri = 'spotify:artist:36QJpDe2go2KgaRleHCDTp'
 
@@ -247,7 +247,7 @@ artist's name::
 
     import spotipy
     import sys
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     spotify = spotipy.Spotify(auth_manager=SpotifyClientCredentials())
 

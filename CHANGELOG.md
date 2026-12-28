@@ -50,6 +50,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - If you subclass `SpotifyOAuth`/`SpotifyPKCE`/`SpotifyImplicitGrant` and override `get_authorize_url` or `_open_auth_url` with a `state` parameter, forward it (for example to `super()`): the logins spotipy runs itself now pass a generated `state` and check it on the callback, so an override that drops it makes the login fail with `SpotifyStateError`. Test mocks of these methods now receive the `state` argument too.
 
 ### Fixed
+- Docs import from `spotipy` directly (`from spotipy import SpotifyOAuth`). This works in 2.x and 3.0; the `spotipy.oauth2` and `spotipy.cache_handler` modules are removed in 3.0.
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.
 
 ## [2.26.1] - 2026-12-28
