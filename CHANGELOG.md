@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Add your changes below.
 
 ### Added
+- Added regression tests for artist album pagination defaults and overrides
 
 ### Fixed
 - Tutorial: mention that the Web API requires a Premium subscription.
