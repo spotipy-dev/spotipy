@@ -12,6 +12,7 @@ Add your changes below.
 
 ### Fixed
 - Tutorial: mention that the Web API requires a Premium subscription.
+- Reuse cached PKCE tokens without a scope field when no scopes were requested.
 
 ### Removed
 
