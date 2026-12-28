@@ -87,8 +87,6 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         self.assertGreaterEqual(len(playlists['items']), 1)
         self.assertLessEqual(len(playlists['items']), 10)
 
-    @unittest.skip("DELETE /playlists/{id}/followers is gone for Personal-tier apps "
-                   "(2.27 moves unfollowing to /me/library)")
     def test_current_user_follow_playlist(self):
         playlist_to_follow_id = '4erXB04MxwRAVqcUEpu30O'
         self.spotify.current_user_follow_playlist(playlist_to_follow_id)
@@ -305,7 +303,6 @@ class SpotipyLibraryApiTests(unittest.TestCase):
         resp = self.spotify.current_user_saved_albums_contains(self.album_ids)
         self.assertEqual(resp, [False, False])
 
-    @unittest.skip(REMOVED_FOR_PERSONAL + " (/me/episodes/contains; 2.27 moves it to /me/library)")
     def test_current_user_saved_episodes(self):
         # Add
         self.spotify.current_user_saved_episodes_add(self.episode_ids)
