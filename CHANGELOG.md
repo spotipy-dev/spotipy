@@ -28,6 +28,7 @@ Add your changes below.
 - Token requests (client credentials, authorization code and PKCE) no longer force `verify=True`, so a custom `requests_session.verify` (e.g. a corporate CA bundle) is respected (#1222).
 - `artist_albums()` default `limit` is now 10, Spotify's maximum since February 2026 (#1232).
 - `python_requires` now accepts Python 3.8.0 (`>=3.8` instead of `>3.8`).
+- User ids are now URL-encoded as a single path segment in `user`, `user_playlist` (without a playlist id), `user_playlists`, `user_playlist_create` and `user_playlist_remove_specific_occurrences_of_tracks`, and `""`, `"."` and `".."` raise `SpotifyException` (400). Before, a value such as `"../me"` could reach a different endpoint. Thanks to Nuryudi BREAKDOWN (bakayaroww) for the report.
 
 ### Removed
 
