@@ -11,6 +11,7 @@ import base64
 import html
 import logging
 import os
+import socket
 import time
 import urllib.parse as urllibparse
 import warnings
@@ -421,8 +422,8 @@ class SpotifyOAuth(SpotifyAuthBase):
             raise SpotifyStateError(self.state, state)
         return code
 
-    def _get_auth_response_local_server(self, redirect_port):
-        server = start_local_http_server(redirect_port)
+    def _get_auth_response_local_server(self, redirect_port, redirect_host="127.0.0.1"):
+        server = start_local_http_server(redirect_port, host=redirect_host)
         self._open_auth_url()
         server.handle_request()
 
@@ -451,7 +452,8 @@ class SpotifyOAuth(SpotifyAuthBase):
                 "Use a loopback IP address such as 127.0.0.1 "
                 "to ensure your app remains functional.")
 
-        if redirect_info.scheme == "http" and redirect_host not in ("127.0.0.1", "localhost"):
+        if redirect_info.scheme == "http" and redirect_host not in (
+                "127.0.0.1", "localhost", "::1"):
             logger.warning(
                 "Redirect URIs using HTTP are being deprecated. "
                 "To ensure your app remains functional, use HTTPS instead.")
@@ -461,12 +463,12 @@ class SpotifyOAuth(SpotifyAuthBase):
 
         if (
                 open_browser
-                and redirect_host in ("127.0.0.1", "localhost")
+                and redirect_host in ("127.0.0.1", "localhost", "::1")
                 and redirect_info.scheme == "http"
         ):
             # Only start a local http server if a port is specified
             if redirect_port:
-                return self._get_auth_response_local_server(redirect_port)
+                return self._get_auth_response_local_server(redirect_port, redirect_host)
             else:
                 logger.warning(f'Using `{redirect_host}` as redirect URI without a port. '
                                f'Specify a port (e.g. `{redirect_host}:8080`) to allow '
@@ -766,19 +768,20 @@ class SpotifyPKCE(SpotifyAuthBase):
                 "Use a loopback IP address such as 127.0.0.1 "
                 "to ensure your app remains functional.")
 
-        if redirect_info.scheme == "http" and redirect_host not in ("127.0.0.1", "localhost"):
+        if redirect_info.scheme == "http" and redirect_host not in (
+                "127.0.0.1", "localhost", "::1"):
             logger.warning(
                 "Redirect URIs using HTTP are being deprecated. "
                 "To ensure your app remains functional, use HTTPS instead.")
 
         if (
                 open_browser
-                and redirect_host in ("127.0.0.1", "localhost")
+                and redirect_host in ("127.0.0.1", "localhost", "::1")
                 and redirect_info.scheme == "http"
         ):
             # Only start a local http server if a port is specified
             if redirect_port:
-                return self._get_auth_response_local_server(redirect_port)
+                return self._get_auth_response_local_server(redirect_port, redirect_host)
             else:
                 logger.warning(f'Using `{redirect_host}` as redirect URI without a port. '
                                f'Specify a port (e.g. `{redirect_host}:8080`) to allow '
@@ -787,8 +790,8 @@ class SpotifyPKCE(SpotifyAuthBase):
                                'the URL your browser is redirected to.')
         return self._get_auth_response_interactive(open_browser=open_browser)
 
-    def _get_auth_response_local_server(self, redirect_port):
-        server = start_local_http_server(redirect_port)
+    def _get_auth_response_local_server(self, redirect_port, redirect_host="127.0.0.1"):
+        server = start_local_http_server(redirect_port, host=redirect_host)
         self._open_auth_url()
         server.handle_request()
 
@@ -1180,7 +1183,7 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         # Implicit Grant tokens are returned in a hash fragment
         # which is only available to the browser. Therefore, interactive
         # URL retrieval is required.
-        if (redirect_host in ("127.0.0.1", "localhost")
+        if (redirect_host in ("127.0.0.1", "localhost", "::1")
                 and redirect_info.scheme == "http" and redirect_port):
             logger.warning('Using a local redirect URI with a '
                            'port, likely expecting automatic '
@@ -1277,8 +1280,16 @@ Close Window
         return
 
 
-def start_local_http_server(port, handler=RequestHandler):
-    server = HTTPServer(("127.0.0.1", port), handler)
+def start_local_http_server(port, handler=RequestHandler, host="127.0.0.1"):
+    if ":" in host:
+        # An IPv6 loopback redirect ("http://[::1]:8080") needs a server
+        # listening on the IPv6 address, not on 127.0.0.1.
+        class HTTPServerV6(HTTPServer):
+            address_family = socket.AF_INET6
+
+        server = HTTPServerV6((host, port), handler)
+    else:
+        server = HTTPServer(("127.0.0.1", port), handler)
     server.allow_reuse_address = True
     server.auth_code = None
     server.auth_token_form = None
