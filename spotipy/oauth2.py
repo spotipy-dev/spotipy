@@ -20,6 +20,7 @@ from urllib.parse import parse_qsl, urlparse
 
 import requests
 
+from spotipy._redact import redact
 from spotipy.cache_handler import CacheFileHandler, CacheHandler
 from spotipy.exceptions import SpotifyOauthError, SpotifyStateError
 from spotipy.util import (CLIENT_CREDS_ENV_VARS, REQUESTS_SESSION,
@@ -220,14 +221,13 @@ class SpotifyClientCredentials(SpotifyAuthBase):
         )
 
         logger.debug(f"Sending POST request to {self.OAUTH_TOKEN_URL} with Headers: "
-                     f"{headers} and Body: {payload}")
+                     f"{redact(headers)} and Body: {redact(payload)}")
 
         try:
             response = self._session.post(
                 self.OAUTH_TOKEN_URL,
                 data=payload,
                 headers=headers,
-                verify=True,
                 proxies=self.proxies,
                 timeout=self.requests_timeout,
             )
@@ -521,14 +521,13 @@ class SpotifyOAuth(SpotifyAuthBase):
         headers = self._make_authorization_headers()
 
         logger.debug(f"Sending POST request to {self.OAUTH_TOKEN_URL} with Headers: "
-                     f"{headers} and Body: {payload}")
+                     f"{redact(headers)} and Body: {redact(payload)}")
 
         try:
             response = self._session.post(
                 self.OAUTH_TOKEN_URL,
                 data=payload,
                 headers=headers,
-                verify=True,
                 proxies=self.proxies,
                 timeout=self.requests_timeout,
             )
@@ -549,7 +548,7 @@ class SpotifyOAuth(SpotifyAuthBase):
         headers = self._make_authorization_headers()
 
         logger.debug(f"Sending POST request to {self.OAUTH_TOKEN_URL} with Headers: "
-                     f"{headers} and Body: {payload}")
+                     f"{redact(headers)} and Body: {redact(payload)}")
 
         try:
             response = self._session.post(
@@ -885,14 +884,13 @@ class SpotifyPKCE(SpotifyAuthBase):
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
 
         logger.debug(f"Sending POST request to {self.OAUTH_TOKEN_URL} with Headers: "
-                     f"{headers} and Body: {payload}")
+                     f"{redact(headers)} and Body: {redact(payload)}")
 
         try:
             response = self._session.post(
                 self.OAUTH_TOKEN_URL,
                 data=payload,
                 headers=headers,
-                verify=True,
                 proxies=self.proxies,
                 timeout=self.requests_timeout,
             )
@@ -914,7 +912,7 @@ class SpotifyPKCE(SpotifyAuthBase):
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
 
         logger.debug(f"Sending POST request to {self.OAUTH_TOKEN_URL} with Headers: "
-                     f"{headers} and Body: {payload}")
+                     f"{redact(headers)} and Body: {redact(payload)}")
 
         try:
             response = self._session.post(

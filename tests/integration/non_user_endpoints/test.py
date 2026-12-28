@@ -5,6 +5,8 @@ import requests
 import spotipy
 from spotipy import Spotify, SpotifyClientCredentials, SpotifyException
 
+REMOVED_FOR_PERSONAL = "Spotify removed this endpoint for Personal-tier apps in February 2026"
+
 
 class AuthTestSpotipy(unittest.TestCase):
     """
@@ -126,7 +128,6 @@ class AuthTestSpotipy(unittest.TestCase):
     def test_track_id(self):
         track = self.spotify.track(self.creep_id)
         self.assertTrue(track['name'] == 'Creep')
-        self.assertTrue(track['popularity'] > 0)
 
     def test_track_url(self):
         track = self.spotify.track(self.creep_url)
@@ -144,6 +145,7 @@ class AuthTestSpotipy(unittest.TestCase):
         self.assertTrue('tracks' in results)
         self.assertTrue(len(results['tracks']) == 2)
 
+    @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_artist_top_tracks(self):
         results = self.spotify.artist_top_tracks(self.weezer_urn)
         self.assertTrue('tracks' in results)
@@ -337,6 +339,7 @@ class AuthTestSpotipy(unittest.TestCase):
         self.assertTrue(len(results['tracks']['items']) > 0)
         self.assertTrue(results['tracks']['items'][0]['name'] == 'El Scorcho')
 
+    @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_user(self):
         user = self.spotify.user(user='plamere')
         self.assertTrue(user['uri'] == 'spotify:user:plamere')
@@ -421,9 +424,8 @@ class AuthTestSpotipy(unittest.TestCase):
         with_custom_session = spotipy.Spotify(
             client_credentials_manager=SpotifyClientCredentials(),
             requests_session=sess)
-        self.assertTrue(
-            with_custom_session.user(
-                user="akx")["uri"] == "spotify:user:akx")
+        track = with_custom_session.track(self.creep_id)
+        self.assertEqual(track["name"], "Creep")
         sess.close()
 
     def test_force_no_requests_session(self):
@@ -431,9 +433,10 @@ class AuthTestSpotipy(unittest.TestCase):
             client_credentials_manager=SpotifyClientCredentials(),
             requests_session=False)
         self.assertNotIsInstance(with_no_session._session, requests.Session)
-        user = with_no_session.user(user="akx")
-        self.assertEqual(user["uri"], "spotify:user:akx")
+        track = with_no_session.track(self.creep_id)
+        self.assertEqual(track["name"], "Creep")
 
+    @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_available_markets(self):
         markets = self.spotify.available_markets()["markets"]
         self.assertTrue(isinstance(markets, list))

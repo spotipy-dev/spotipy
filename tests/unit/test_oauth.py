@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import tempfile
 import unittest
 import unittest.mock as mock
 import urllib.parse as urllibparse
@@ -45,112 +47,87 @@ def _make_pkceauth(*args, **kwargs):
     return SpotifyPKCE("CLID", "REDIR", "STATE", *args, **kwargs)
 
 
-class OAuthCacheTest(unittest.TestCase):
+class _TmpCache:
+    """Real cache files in a temp dir instead of mocking ``open``."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, ".cache-username")
+
+    def write_cache(self, token):
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(token, f)
+        os.chmod(self.path, 0o600)
+
+    def read_cache(self):
+        with open(self.path, encoding="utf-8") as f:
+            return json.load(f)
+
+
+class OAuthCacheTest(_TmpCache, unittest.TestCase):
 
     @patch.multiple(SpotifyOAuth,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_gets_from_cache_path(self, opener,
-                                  is_token_expired, refresh_access_token):
+    def test_gets_from_cache_path(self, is_token_expired, refresh_access_token):
         """Test that the token is retrieved from the cache path."""
         scope = "playlist-modify-private"
-        path = ".cache-username"
         tok = _make_fake_token(1, 1, scope)
-        token_file = _token_file(json.dumps(tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+        self.write_cache(tok)
         is_token_expired.return_value = False
 
-        spot = _make_oauth(scope, path)
+        spot = _make_oauth(scope, self.path)
         cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
         cached_tok_legacy = spot.get_cached_token()
 
-        opener.assert_called_with(path, encoding='utf-8')
-        self.assertIsNotNone(cached_tok)
+        self.assertEqual(cached_tok, tok)
         self.assertIsNotNone(cached_tok_legacy)
         self.assertEqual(refresh_access_token.call_count, 0)
 
     @patch.multiple(SpotifyOAuth,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_expired_token_refreshes(self, opener,
-                                     is_token_expired, refresh_access_token):
+    def test_expired_token_refreshes(self, is_token_expired, refresh_access_token):
         """Test that an expired token is refreshed."""
         scope = "playlist-modify-private"
-        path = ".cache-username"
         expired_tok = _make_fake_token(0, None, scope)
         fresh_tok = _make_fake_token(1, 1, scope)
-
-        token_file = _token_file(json.dumps(expired_tok, ensure_ascii=False))
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+        self.write_cache(expired_tok)
         refresh_access_token.return_value = fresh_tok
 
-        spot = _make_oauth(scope, path)
+        spot = _make_oauth(scope, self.path)
         spot.validate_token(spot.cache_handler.get_cached_token())
 
         is_token_expired.assert_called_with(expired_tok)
         refresh_access_token.assert_called_with(expired_tok['refresh_token'])
-        opener.assert_any_call(path, encoding='utf-8')
 
     @patch.multiple(SpotifyOAuth,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_badly_scoped_token_bails(self, opener,
-                                      is_token_expired, refresh_access_token):
-        token_scope = "playlist-modify-public"
-        requested_scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, token_scope)
-
-        token_file = _token_file(json.dumps(tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+    def test_badly_scoped_token_bails(self, is_token_expired, refresh_access_token):
+        tok = _make_fake_token(1, 1, "playlist-modify-public")
+        self.write_cache(tok)
         is_token_expired.return_value = False
 
-        spot = _make_oauth(requested_scope, path)
+        spot = _make_oauth("playlist-modify-private", self.path)
         cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
 
-        opener.assert_called_with(path, encoding='utf-8')
         self.assertIsNone(cached_tok)
         self.assertEqual(refresh_access_token.call_count, 0)
 
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_saves_to_cache_path(self, opener):
+    def test_saves_to_cache_path(self):
         """Test that the token is saved to the cache path."""
-        scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, scope)
-
-        fi = _fake_file()
-        opener.return_value = fi
-        opener.return_value.__enter__ = mock.Mock(return_value=fi)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-
-        spot = SpotifyOAuth("CLID", "CLISEC", "REDIR", "STATE", scope, path)
+        tok = _make_fake_token(1, 1, "playlist-modify-private")
+        spot = SpotifyOAuth("CLID", "CLISEC", "REDIR", "STATE",
+                            "playlist-modify-private", self.path)
         spot.cache_handler.save_token_to_cache(tok)
+        self.assertEqual(self.read_cache(), tok)
 
-        opener.assert_called_with(path, 'w', encoding='utf-8')
-        self.assertTrue(fi.write.called)
-
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_saves_to_cache_path_legacy(self, opener):
-        scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, scope)
-
-        fi = _fake_file()
-        opener.return_value = fi
-        opener.return_value.__enter__ = mock.Mock(return_value=fi)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-
-        spot = SpotifyOAuth("CLID", "CLISEC", "REDIR", "STATE", scope, path)
+    def test_saves_to_cache_path_legacy(self):
+        tok = _make_fake_token(1, 1, "playlist-modify-private")
+        spot = SpotifyOAuth("CLID", "CLISEC", "REDIR", "STATE",
+                            "playlist-modify-private", self.path)
         spot._save_token_info(tok)
-
-        opener.assert_called_with(path, 'w', encoding='utf-8')
-        self.assertTrue(fi.write.called)
+        self.assertEqual(self.read_cache(), tok)
 
     def test_cache_handler(self):
         scope = "playlist-modify-private"
@@ -256,102 +233,53 @@ class TestSpotifyClientCredentials(unittest.TestCase):
         self.assertEqual(error.exception.error, 'invalid_client')
 
 
-class ImplicitGrantCacheTest(unittest.TestCase):
+class ImplicitGrantCacheTest(_TmpCache, unittest.TestCase):
 
     @patch.object(SpotifyImplicitGrant, "is_token_expired", DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_gets_from_cache_path(self, opener, is_token_expired):
+    def test_gets_from_cache_path(self, is_token_expired):
         scope = "playlist-modify-private"
-        path = ".cache-username"
         tok = _make_fake_token(1, 1, scope)
-
-        token_file = _token_file(json.dumps(tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+        self.write_cache(tok)
         is_token_expired.return_value = False
 
-        spot = _make_implicitgrantauth(scope, path)
-        cached_tok = spot.cache_handler.get_cached_token()
-        cached_tok_legacy = spot.get_cached_token()
-
-        opener.assert_called_with(path, encoding='utf-8')
-        self.assertIsNotNone(cached_tok)
-        self.assertIsNotNone(cached_tok_legacy)
+        spot = _make_implicitgrantauth(scope, self.path)
+        self.assertEqual(spot.cache_handler.get_cached_token(), tok)
+        self.assertIsNotNone(spot.get_cached_token())
 
     @patch.object(SpotifyImplicitGrant, "is_token_expired", DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_expired_token_returns_none(self, opener, is_token_expired):
+    def test_expired_token_returns_none(self, is_token_expired):
         """Test that an expired token returns None."""
         scope = "playlist-modify-private"
-        path = ".cache-username"
         expired_tok = _make_fake_token(0, None, scope)
+        self.write_cache(expired_tok)
 
-        token_file = _token_file(json.dumps(expired_tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-
-        spot = _make_implicitgrantauth(scope, path)
+        spot = _make_implicitgrantauth(scope, self.path)
         cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
 
         is_token_expired.assert_called_with(expired_tok)
-        opener.assert_any_call(path, encoding='utf-8')
         self.assertIsNone(cached_tok)
 
     @patch.object(SpotifyImplicitGrant, "is_token_expired", DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_badly_scoped_token_bails(self, opener, is_token_expired):
-        token_scope = "playlist-modify-public"
-        requested_scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, token_scope)
-
-        token_file = _token_file(json.dumps(tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+    def test_badly_scoped_token_bails(self, is_token_expired):
+        self.write_cache(_make_fake_token(1, 1, "playlist-modify-public"))
         is_token_expired.return_value = False
 
-        spot = _make_implicitgrantauth(requested_scope, path)
-        cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
+        spot = _make_implicitgrantauth("playlist-modify-private", self.path)
+        self.assertIsNone(spot.validate_token(spot.cache_handler.get_cached_token()))
 
-        opener.assert_called_with(path, encoding='utf-8')
-        self.assertIsNone(cached_tok)
-
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_saves_to_cache_path(self, opener):
-        scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, scope)
-
-        fi = _fake_file()
-        opener.return_value = fi
-
-        opener.return_value.__enter__ = mock.Mock(return_value=fi)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-        spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE", scope, path)
+    def test_saves_to_cache_path(self):
+        tok = _make_fake_token(1, 1, "playlist-modify-private")
+        spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE",
+                                    "playlist-modify-private", self.path)
         spot.cache_handler.save_token_to_cache(tok)
+        self.assertEqual(self.read_cache(), tok)
 
-        opener.assert_called_with(path, 'w', encoding='utf-8')
-        self.assertTrue(fi.write.called)
-
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_saves_to_cache_path_legacy(self, opener):
-        scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, scope)
-
-        fi = _fake_file()
-        opener.return_value = fi
-        opener.return_value.__enter__ = mock.Mock(return_value=fi)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-
-        spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE", scope, path)
+    def test_saves_to_cache_path_legacy(self):
+        tok = _make_fake_token(1, 1, "playlist-modify-private")
+        spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE",
+                                    "playlist-modify-private", self.path)
         spot._save_token_info(tok)
-
-        opener.assert_called_with(path, 'w', encoding='utf-8')
-        self.assertTrue(fi.write.called)
+        self.assertEqual(self.read_cache(), tok)
 
 
 class TestSpotifyImplicitGrant(unittest.TestCase):
@@ -404,7 +332,7 @@ class TestSpotifyImplicitGrant(unittest.TestCase):
         self.assertTrue(parsed_qs['show_dialog'])
 
 
-class SpotifyPKCECacheTest(unittest.TestCase):
+class SpotifyPKCECacheTest(_TmpCache, unittest.TestCase):
     def test_cached_token_without_scope(self):
         token = _make_fake_token(1, 3600, None)
         del token["scope"]
@@ -418,105 +346,52 @@ class SpotifyPKCECacheTest(unittest.TestCase):
 
     @patch.multiple(SpotifyPKCE,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_gets_from_cache_path(self, opener,
-                                  is_token_expired, refresh_access_token):
+    def test_gets_from_cache_path(self, is_token_expired, refresh_access_token):
         scope = "playlist-modify-private"
-        path = ".cache-username"
         tok = _make_fake_token(1, 1, scope)
-
-        token_file = _token_file(json.dumps(tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+        self.write_cache(tok)
         is_token_expired.return_value = False
 
-        spot = _make_pkceauth(scope, path)
-        cached_tok = spot.cache_handler.get_cached_token()
-        cached_tok_legacy = spot.get_cached_token()
-
-        opener.assert_called_with(path, encoding='utf-8')
-        self.assertIsNotNone(cached_tok)
-        self.assertIsNotNone(cached_tok_legacy)
+        spot = _make_pkceauth(scope, self.path)
+        self.assertEqual(spot.cache_handler.get_cached_token(), tok)
+        self.assertIsNotNone(spot.get_cached_token())
         self.assertEqual(refresh_access_token.call_count, 0)
 
     @patch.multiple(SpotifyPKCE,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_expired_token_refreshes(self, opener,
-                                     is_token_expired, refresh_access_token):
+    def test_expired_token_refreshes(self, is_token_expired, refresh_access_token):
         scope = "playlist-modify-private"
-        path = ".cache-username"
         expired_tok = _make_fake_token(0, None, scope)
-        fresh_tok = _make_fake_token(1, 1, scope)
+        self.write_cache(expired_tok)
+        refresh_access_token.return_value = _make_fake_token(1, 1, scope)
 
-        token_file = _token_file(json.dumps(expired_tok, ensure_ascii=False))
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-        refresh_access_token.return_value = fresh_tok
-
-        spot = _make_pkceauth(scope, path)
+        spot = _make_pkceauth(scope, self.path)
         spot.validate_token(spot.cache_handler.get_cached_token())
 
         is_token_expired.assert_called_with(expired_tok)
         refresh_access_token.assert_called_with(expired_tok['refresh_token'])
-        opener.assert_any_call(path, encoding='utf-8')
 
     @patch.multiple(SpotifyPKCE,
                     is_token_expired=DEFAULT, refresh_access_token=DEFAULT)
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_badly_scoped_token_bails(self, opener,
-                                      is_token_expired, refresh_access_token):
-        token_scope = "playlist-modify-public"
-        requested_scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, token_scope)
-
-        token_file = _token_file(json.dumps(tok, ensure_ascii=False))
-        opener.return_value = token_file
-        opener.return_value.__enter__ = mock.Mock(return_value=token_file)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
+    def test_badly_scoped_token_bails(self, is_token_expired, refresh_access_token):
+        self.write_cache(_make_fake_token(1, 1, "playlist-modify-public"))
         is_token_expired.return_value = False
 
-        spot = _make_pkceauth(requested_scope, path)
-        cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
-
-        opener.assert_called_with(path, encoding='utf-8')
-        self.assertIsNone(cached_tok)
+        spot = _make_pkceauth("playlist-modify-private", self.path)
+        self.assertIsNone(spot.validate_token(spot.cache_handler.get_cached_token()))
         self.assertEqual(refresh_access_token.call_count, 0)
 
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_saves_to_cache_path(self, opener):
-        scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, scope)
-
-        fi = _fake_file()
-        opener.return_value = fi
-        opener.return_value.__enter__ = mock.Mock(return_value=fi)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-        spot = SpotifyPKCE("CLID", "REDIR", "STATE", scope, path)
+    def test_saves_to_cache_path(self):
+        tok = _make_fake_token(1, 1, "playlist-modify-private")
+        spot = SpotifyPKCE("CLID", "REDIR", "STATE", "playlist-modify-private", self.path)
         spot.cache_handler.save_token_to_cache(tok)
+        self.assertEqual(self.read_cache(), tok)
 
-        opener.assert_called_with(path, 'w', encoding='utf-8')
-        self.assertTrue(fi.write.called)
-
-    @patch('spotipy.cache_handler.open', create=True)
-    def test_saves_to_cache_path_legacy(self, opener):
-        scope = "playlist-modify-private"
-        path = ".cache-username"
-        tok = _make_fake_token(1, 1, scope)
-
-        fi = _fake_file()
-        opener.return_value = fi
-        opener.return_value.__enter__ = mock.Mock(return_value=fi)
-        opener.return_value.__exit__ = mock.Mock(return_value=False)
-
-        spot = SpotifyPKCE("CLID", "REDIR", "STATE", scope, path)
+    def test_saves_to_cache_path_legacy(self):
+        tok = _make_fake_token(1, 1, "playlist-modify-private")
+        spot = SpotifyPKCE("CLID", "REDIR", "STATE", "playlist-modify-private", self.path)
         spot._save_token_info(tok)
-
-        opener.assert_called_with(path, 'w', encoding='utf-8')
-        self.assertTrue(fi.write.called)
+        self.assertEqual(self.read_cache(), tok)
 
 
 class TestSpotifyPKCE(unittest.TestCase):

@@ -28,7 +28,7 @@ class SpotifyOauthError(SpotifyBaseException):
         self.error = error
         self.error_description = error_description
         self.__dict__.update(kwargs)
-        super().__init__(message, *args, **kwargs)
+        super().__init__(message, *args)
 
 
 class SpotifyStateError(SpotifyOauthError):
@@ -36,9 +36,8 @@ class SpotifyStateError(SpotifyOauthError):
 
     def __init__(self, local_state=None, remote_state=None, message=None,
                  error=None, error_description=None, *args, **kwargs):
+        self.local_state = local_state
+        self.remote_state = remote_state
         if not message:
-            message = ("Expected " + local_state + " but received "
-                       + remote_state)
-        super(SpotifyOauthError, self).__init__(message, error,
-                                                error_description, *args,
-                                                **kwargs)
+            message = f"Expected {local_state} but received {remote_state}"
+        super().__init__(message, error, error_description, *args, **kwargs)

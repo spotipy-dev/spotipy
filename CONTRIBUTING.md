@@ -20,33 +20,27 @@ $env:SPOTIPY_REDIRECT_URI="http://127.0.0.1:8080"
 
 ### Branch Overview
 
-After restarting development on version 3, we decided to restrict commits to certain branches in order to push the development forward.
-To give you a flavour of what we mean, here are some examples of what PRs go where:
-
-**v3**:
-
-- any kind of refactoring
-- better documentation
-- enhancements
-- code styles
-
-**master (v2)**:
-
-- bug fixes
-- deprecations
-- new endpoints (until we release v3)
-- basic functionality
-
-Just choose v3 if you are unsure which branch to work on.
+All work goes to `master`. The v3 roadmap will be linked here when it is announced.
 
 ### Create virtual environment, install dependencies, run tests
 
 ```bash
-$ virtualenv --python=python3 env
-$ source env/bin/activate
-(env) $ pip install -e . 
-(env) $ python -m unittest discover -v tests
+$ python3 -m venv .venv
+$ source .venv/bin/activate
+(.venv) $ pip install -e ".[test]"
+(.venv) $ python -m unittest discover -v tests/unit
 ```
+
+### Integration tests (live Spotify API)
+
+They call the real Spotify API with your own app, using the environment variables above. The app's owner needs Spotify Premium, and the test user must be added in the app's User Management.
+
+```bash
+(.venv) $ python -m unittest discover -v tests/integration/non_user_endpoints
+(.venv) $ python -m unittest discover -v -s tests/integration/user_endpoints -p "test.py" -t .
+```
+
+The user tests change the logged-in account (saved tracks, follows, a test playlist), so use a test account, never your own. CI runs both suites with the maintainers' test app; `tools/seed_test_login.py` refreshes the stored login (`SPOTIPY_TOKEN_CACHE`) before it expires every 180 days.
 
 ### Lint
 

@@ -1,26 +1,76 @@
 name: Integration tests
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# Spotify's quota for Personal-tier apps is shared per developer account, so each
+# change runs the live tests once, on one Python version, and never two at a time.
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+# Live tests against the Spotify Web API with the maintainers' test app.
+# Pull requests from forks don't receive secrets, so the test steps are skipped there.
+# Secrets (organization or repository):
+#   SPOTIPY_CLIENT_ID, SPOTIPY_CLIENT_SECRET  app credentials (the app owner needs Premium)
+#   SPOTIPY_REDIRECT_URI                      a redirect URI registered in the app
+#   SPOTIPY_CLIENT_USERNAME                   the test user's Spotify user id
+#   SPOTIPY_TOKEN_CACHE                       contents of that user's .cache-<username> file;
+#                                             re-create it before the refresh token expires (180 days)
 
 jobs:
-  build:
+  non-user:
     runs-on: ubuntu-22.04
+    timeout-minutes: 10  # a long Retry-After fails fast instead of sleeping for hours
     env:
       SPOTIPY_CLIENT_ID: ${{ secrets.SPOTIPY_CLIENT_ID }}
       SPOTIPY_CLIENT_SECRET: ${{ secrets.SPOTIPY_CLIENT_SECRET }}
-    strategy:
-      matrix:
-        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.12"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install .
       - name: Run non user endpoints integration tests
+        if: env.SPOTIPY_CLIENT_ID != ''
         run: |
           python -m unittest discover -v tests/integration/non_user_endpoints
+
+  user:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    # One shared test account: never run two of these at the same time.
+    concurrency:
+      group: spotify-test-account
+      cancel-in-progress: false
+    env:
+      SPOTIPY_CLIENT_ID: ${{ secrets.SPOTIPY_CLIENT_ID }}
+      SPOTIPY_CLIENT_SECRET: ${{ secrets.SPOTIPY_CLIENT_SECRET }}
+      SPOTIPY_REDIRECT_URI: ${{ secrets.SPOTIPY_REDIRECT_URI }}
+      SPOTIPY_CLIENT_USERNAME: ${{ secrets.SPOTIPY_CLIENT_USERNAME }}
+      SPOTIPY_TOKEN_CACHE: ${{ secrets.SPOTIPY_TOKEN_CACHE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+      - name: Restore the test user's login
+        if: env.SPOTIPY_TOKEN_CACHE != ''
+        run: |
+          umask 077
+          printf '%s' "$SPOTIPY_TOKEN_CACHE" > ".cache-$SPOTIPY_CLIENT_USERNAME"
+      - name: Run user endpoints integration tests
+        if: env.SPOTIPY_TOKEN_CACHE != ''
+        run: |
+          python -m unittest discover -v -s tests/integration/user_endpoints -p "test.py" -t .

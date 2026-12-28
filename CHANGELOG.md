@@ -9,14 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Add your changes below.
 
 ### Added
+
+### Fixed
+
+### Removed
+
+## [2.26.1] - 2026-12-28
+
+### Security
+
+- The token cache file is now written atomically with 0600 permissions from the start (no window where it is readable by others), and writes never follow a planted symlink: the symlink is replaced by a regular file. Reading still works through a symlinked or foreign-owned cache, with a warning; both will be refused in spotipy 3.0. Reads refuse non-regular files and foreign-owned files that are writable by others, and a cache we own that others can read or write is restricted to 0600. See GHSA-8792-vxc9-gpgv. If you deliberately symlinked your cache file, pass the real path as `cache_path`. The cache file should be owned by the user running spotipy (for example, when running with `sudo` or as root in Docker against a user's cache file, fix the ownership or point `cache_path` at a file that user owns).
+
+### Behaviour changes
+
+- `artist_top_tracks()` now really sends its default `market=US`, so results may differ.
+- `artist_albums(country=...)` results are now filtered to that market and no longer include `available_markets`.
+
+### Added
 - Added regression tests for artist album pagination defaults and overrides
 
 ### Fixed
-- Tutorial: mention that the Web API requires a Premium subscription.
-- Reuse cached PKCE tokens without a scope field when no scopes were requested.
-- Preserve the final HTTP status and error message when retries run out.
-
-### Removed
+- DEBUG logging no longer includes bearer tokens, the client-secret Basic header, authorization codes, refresh tokens or PKCE verifiers.
+- `SpotifyOauthError` no longer crashes when given extra keyword arguments, and `SpotifyStateError` no longer crashes when a state is missing and now sets `error`/`error_description`.
+- `SpotifyStateError` and `SpotifyOauthError` messages are now just the message: `str(e)` and `e.args` no longer include the error/description tuple.
+- `playlist_is_following()` no longer raises `TypeError` on every call (#1211).
+- `artist_albums(country=...)` and `artist_top_tracks(country=...)` now send `market=` to Spotify. Spotify silently ignored `country`, so the filter never applied.
+- Token requests (client credentials, authorization code and PKCE) no longer force `verify=True`, so a custom `requests_session.verify` (e.g. a corporate CA bundle) is respected (#1222).
+- `artist_albums()` default `limit` is now 10, Spotify's maximum since February 2026 (#1232).
+- `python_requires` now accepts Python 3.8.0 (`>=3.8` instead of `>3.8`).
+- User ids are now URL-encoded as a single path segment in `user`, `user_playlist` (without a playlist id), `user_playlists`, `user_playlist_create` and `user_playlist_remove_specific_occurrences_of_tracks`, and `""`, `"."` and `".."` raise `SpotifyException` (400). Before, a value such as `"../me"` could reach a different endpoint. Thanks to Nuryudi BREAKDOWN (bakayaroww) for the report.
+- Tutorial: mention that the Web API requires a Premium subscription (#1233).
+- `SpotifyPKCE` reuses a cached token without a scope field when no scopes were requested, instead of asking to log in every time (#864).
+- When retries run out, the final HTTP status and Spotify's error message are kept, instead of a generic 429 (#805).
+- `RedisCacheHandler` and `MemcacheCacheHandler` treat a cached value that isn't valid JSON as a cache miss instead of crashing (#1245).
 
 ## [2.26.0] - 2026-03-03
 

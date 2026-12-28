@@ -1,58 +1,59 @@
-# Byte-compiled / optimized / DLL files
+# Byte-compiled / optimized files
 __pycache__/
 *.py[cod]
 
-# C extensions
-*.so
-
 # Distribution / packaging
-.Python
-env/
-bin/
-build/
-develop-eggs/
-dist/
-eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
+/build/
+/dist/
+/sdist/
+/develop-eggs/
+/eggs/
+/parts/
+/wheels/
 *.egg-info/
-.installed.cfg
 *.egg
-
-# Installer logs
+.installed.cfg
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Unit test / coverage reports
-htmlcov/
+# Virtual environments
+.venv/
+venv/
+env/
+.python-version
+
+# Tests, coverage, type checkers, linters
 .tox/
+.nox/
+.pytest_cache/
 .coverage
-nosetests.xml
+.coverage.*
+htmlcov/
 coverage.xml
-
-# Translations
-*.mo
-
-# Mr Developer
-.mr.developer.cfg
-.project
-.pydevproject
-
-# Rope
-.ropeproject
-
-# Django stuff:
-*.log
-*.pot
+nosetests.xml
+.mypy_cache/
+.pyright/
+.ruff_cache/
 
 # Sphinx documentation
 docs/_build/
 
-# Spotipy tokens
+# Spotipy tokens and secrets (never commit these)
 .cache
+.cache-*
+.spotipy_cache*
+.flask_session/
+.env
+.env.*
+*.log
 
-.*
-archive
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local scratch
+archive/
+*.tmp
