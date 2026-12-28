@@ -5,6 +5,7 @@ __all__ = ["Spotify", "SpotifyException"]
 import json
 import logging
 import re
+import urllib.parse
 from collections import defaultdict
 
 import requests
@@ -256,6 +257,7 @@ class Spotify:
             read=False,
             allowed_methods=frozenset(['GET', 'POST', 'PUT', 'DELETE']),
             status=self.status_retries,
+            raise_on_status=False,  # Let raise_for_status handle the final response.
             backoff_factor=self.backoff_factor,
             status_forcelist=self.status_forcelist,
             max_retry_after=self.max_retry_after)
@@ -683,7 +685,7 @@ class Spotify:
                 - user - the id of the usr
         """
         _deprecation.warn_spotify_deprecated("user(...)")
-        return self._get("users/" + user)
+        return self._get("users/" + self._get_user_id(user))
 
     def current_user_playlists(self, limit=50, offset=0):
         """ Get current user playlists without required getting his profile
@@ -813,7 +815,7 @@ class Spotify:
             _deprecation.warn_removed(
                 "`user_playlist(user)` without a playlist_id (Spotify removed the "
                 "starred playlist)", "`playlist(playlist_id)`")
-            return self._get(f"users/{user}/starred")
+            return self._get(f"users/{self._get_user_id(user)}/starred")
         _deprecation.warn_removed("`user_playlist(user, playlist_id)`",
                                   "`playlist(playlist_id)`")
         return self.playlist(playlist_id, fields=fields, market=market)
@@ -865,7 +867,7 @@ class Spotify:
             "user_playlists(...)",
             "For the current user's playlists, use `current_user_playlists(...)`.")
         return self._get(
-            f"users/{user}/playlists", limit=limit, offset=offset
+            f"users/{self._get_user_id(user)}/playlists", limit=limit, offset=offset
         )
 
     def user_playlist_create(self, user, name, public=True, collaborative=False, description=""):
@@ -891,7 +893,9 @@ class Spotify:
             "description": description
         }
 
-        return self._post(f"users/{user}/playlists", payload=data)
+        return self._post(
+            f"users/{self._get_user_id(user)}/playlists", payload=data
+        )
 
     def current_user_playlist_create(self, name, public=True, collaborative=False, description=""):
         """ Creates a playlist for the current user
@@ -1118,7 +1122,8 @@ class Spotify:
         if snapshot_id:
             payload["snapshot_id"] = snapshot_id
         return self._delete(
-            f"users/{user}/playlists/{plid}/tracks", payload=payload
+            f"users/{self._get_user_id(user)}/playlists/{plid}/tracks",
+            payload=payload,
         )
 
     def user_playlist_follow_playlist(self, playlist_owner_id, playlist_id):
@@ -2177,6 +2182,16 @@ class Spotify:
 
         # TODO change to a ValueError in v3
         raise SpotifyException(400, -1, "Unsupported URL / URI.")
+
+    def _get_user_id(self, user):
+        """Return a user id that is safe to put in a URL path.
+
+        User ids are encoded as a single path segment, so "/", "?" and "#"
+        can't change which endpoint is called, and "." and ".." are refused.
+        """
+        if user in ("", ".", ".."):
+            raise SpotifyException(400, -1, f"Invalid user id: {user!r}")
+        return urllib.parse.quote(user, safe="")
 
     def _get_uri(self, type, id):
         if self._is_uri(id):

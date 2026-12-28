@@ -3,7 +3,7 @@ import unittest.mock as mock
 
 import requests
 
-from spotipy import Spotify, SpotipyV3Warning
+from spotipy import Spotify
 from spotipy._redact import redact
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
@@ -47,9 +47,9 @@ class RedactTest(unittest.TestCase):
             {"access_token": "ACCESS-TOKEN-XYZ", "expires_in": 3600,
              "token_type": "Bearer"})
         creds = SpotifyClientCredentials("id", "CLIENT-SECRET-XYZ",
-                                         requests_session=session)
-        with self.assertLogs("spotipy.oauth2", level="DEBUG") as logs, \
-                self.assertWarns(SpotipyV3Warning):  # default cache file
+                                         requests_session=session,
+                                         cache_handler=MemoryCacheHandler())
+        with self.assertLogs("spotipy.oauth2", level="DEBUG") as logs:
             creds.get_access_token(as_dict=False, check_cache=False)
         joined = "\n".join(logs.output)
         for bit in SECRET_BITS:
