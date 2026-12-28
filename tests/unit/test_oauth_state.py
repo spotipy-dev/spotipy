@@ -7,7 +7,8 @@ import webbrowser
 import requests
 
 from spotipy.cache_handler import MemoryCacheHandler
-from spotipy.exceptions import SpotifyOauthError, SpotifyStateError
+from spotipy.exceptions import (SpotifyOauthError, SpotifyStateError,
+                                SpotipyV3Warning)
 from spotipy.oauth2 import SpotifyOAuth, SpotifyPKCE
 
 REDIRECT = "http://127.0.0.1:8080/callback"
@@ -86,13 +87,15 @@ class DefaultStateTest(QuietTestCase):
                 with self.assertRaises(SpotifyStateError):
                     manager._get_auth_response_interactive()
 
-    def test_paste_flow_rejects_a_missing_state(self):
+    def test_paste_flow_accepts_a_missing_state_with_a_warning(self):
+        # 2.26 accepted a pasted URL without a state; 2.27 keeps that, with a
+        # warning, and 3.0 refuses it. A wrong state still raises (test above).
         for manager in _managers(open_browser=False):
             with self.subTest(type(manager).__name__), \
                     mock.patch.object(type(manager), "_get_user_input",
                                       return_value=f"{REDIRECT}?code=CODE"):
-                with self.assertRaises(SpotifyStateError):
-                    manager._get_auth_response_interactive()
+                with self.assertWarns(SpotipyV3Warning):
+                    self.assertEqual(manager._get_auth_response_interactive(), "CODE")
 
     def test_each_login_gets_a_new_state(self):
         manager = _managers()[0]

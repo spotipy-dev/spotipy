@@ -276,6 +276,23 @@ class SpotifyAuthBase:
             self._session.close()
 
 
+def _check_pasted_state(auth_manager, expected_state, state):
+    """Check the state in a pasted redirect URL.
+
+    2.26 accepted a pasted URL without a state when the caller hadn't set one.
+    2.27 generates a state itself, so a URL without one is still accepted, with
+    a warning; 3.0 requires it. A different state always raises.
+    """
+    if expected_state is None or state == expected_state:
+        return
+    if state is None and auth_manager.state is None:
+        _deprecation.warn(
+            "The pasted redirect URL has no `state`; spotipy 3.0 will refuse it. "
+            "Paste the full URL you were redirected to.")
+        return
+    raise SpotifyStateError(expected_state, state)
+
+
 class SpotifyClientCredentials(SpotifyAuthBase):
     OAUTH_TOKEN_URL = "https://accounts.spotify.com/api/token"
 
@@ -567,8 +584,7 @@ class SpotifyOAuth(SpotifyAuthBase):
             )
         response = self._get_user_input(prompt)
         state, code = SpotifyOAuth.parse_auth_response_url(response)
-        if expected_state is not None and state != expected_state:
-            raise SpotifyStateError(expected_state, state)
+        _check_pasted_state(self, expected_state, state)
         return code
 
     def _get_auth_response_local_server(self, redirect_port):
@@ -929,8 +945,7 @@ class SpotifyPKCE(SpotifyAuthBase):
                       f"Enter the URL you were redirected to: ")
         response = self._get_user_input(prompt)
         state, code = self.parse_auth_response_url(response)
-        if expected_state is not None and state != expected_state:
-            raise SpotifyStateError(expected_state, state)
+        _check_pasted_state(self, expected_state, state)
         return code
 
     def get_authorization_code(self, response=None):

@@ -239,6 +239,47 @@ class TestSpotifyOAuthGetAuthResponseInteractive(unittest.TestCase):
             oauth.get_auth_response()
 
 
+class TestPastedRedirectStateCompat(unittest.TestCase):
+    """A pasted redirect URL without a state still works in 2.x, with a warning."""
+
+    def setUp(self):
+        redirect = contextlib.redirect_stderr(io.StringIO())
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
+
+    def _login(self, auth_class, pasted, **kwargs):
+        if auth_class is SpotifyOAuth:
+            auth = auth_class("CLID", "CLISEC", "redir.io", **kwargs)
+            login = auth.get_auth_response
+        else:
+            auth = auth_class("CLID", "redir.io", **kwargs)
+            login = auth._get_auth_response
+        with patch('spotipy.oauth2.webbrowser'), \
+                patch.object(auth_class, "_get_user_input", return_value=pasted):
+            return login(open_browser=False)
+
+    def test_missing_state_is_accepted_with_a_warning(self):
+        for auth_class in (SpotifyOAuth, SpotifyPKCE):
+            with self.subTest(auth_class=auth_class.__name__):
+                with self.assertWarns(SpotipyV3Warning) as warned:
+                    code = self._login(auth_class, "redir.io?code=abcde")
+                self.assertEqual(code, "abcde")
+                self.assertIn("no `state`", str(warned.warning))
+
+    def test_wrong_state_still_raises(self):
+        for auth_class in (SpotifyOAuth, SpotifyPKCE):
+            with self.subTest(auth_class=auth_class.__name__):
+                with self.assertRaises(SpotifyStateError):
+                    self._login(auth_class, "redir.io?code=abcde&state=forged")
+
+    def test_missing_state_raises_when_caller_set_one(self):
+        # 2.26 behaviour: an explicit state= must come back.
+        for auth_class in (SpotifyOAuth, SpotifyPKCE):
+            with self.subTest(auth_class=auth_class.__name__):
+                with self.assertRaises(SpotifyStateError):
+                    self._login(auth_class, "redir.io?code=abcde", state="wxyz")
+
+
 class TestSpotifyClientCredentials(unittest.TestCase):
 
     def test_spotify_client_credentials_get_access_token(self):
