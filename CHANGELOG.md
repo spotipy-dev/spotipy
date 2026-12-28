@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 Add your changes below.
 
+### Added
+
+### Fixed
+
+### Removed
+
+## [2.26.1] - 2026-12-28
+
 ### Security
 
 - The token cache file is now written atomically with 0600 permissions from the start (no window where it is readable by others), and writes never follow a planted symlink: the symlink is replaced by a regular file. Reading still works through a symlinked or foreign-owned cache, with a warning; both will be refused in spotipy 3.0. Reads refuse non-regular files and foreign-owned files that are writable by others, and a cache we own that others can read or write is restricted to 0600. See GHSA-8792-vxc9-gpgv. If you deliberately symlinked your cache file, pass the real path as `cache_path`. The cache file should be owned by the user running spotipy (for example, when running with `sudo` or as root in Docker against a user's cache file, fix the ownership or point `cache_path` at a file that user owns).
@@ -34,8 +42,6 @@ Add your changes below.
 - `SpotifyPKCE` reuses a cached token without a scope field when no scopes were requested, instead of asking to log in every time (#864).
 - When retries run out, the final HTTP status and Spotify's error message are kept, instead of a generic 429 (#805).
 - `RedisCacheHandler` and `MemcacheCacheHandler` treat a cached value that isn't valid JSON as a cache miss instead of crashing (#1245).
-
-### Removed
 
 ## [2.26.0] - 2026-03-03
 
