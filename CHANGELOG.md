@@ -18,6 +18,7 @@ Add your changes below.
 - `artist_albums(country=...)` results are now filtered to that market and no longer include `available_markets`.
 
 ### Added
+- Added regression tests for artist album pagination defaults and overrides
 
 ### Fixed
 - DEBUG logging no longer includes bearer tokens, the client-secret Basic header, authorization codes, refresh tokens or PKCE verifiers.
