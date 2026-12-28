@@ -191,7 +191,7 @@ https://github.com/plamere/spotipy/blob/master/spotipy/cache_handler.py
 The custom cache handler would need to be a class that inherits from the base
 cache handler ``CacheHandler``. The default cache handler ``CacheFileHandler`` is a good example.
 An instance of that new class can then be passed as a parameter when
-creating ``SpotifyOAuth``, ``SpotifyPKCE`` or ``SpotifyImplicitGrant``.
+creating ``SpotifyOAuth`` or ``SpotifyPKCE``.
 The following handlers are available and defined in the URL above.
 
   - ``CacheFileHandler``
@@ -214,9 +214,9 @@ names of all the albums released by the artist 'Birdy'::
     from spotipy import SpotifyClientCredentials
 
     birdy_uri = 'spotify:artist:2WX2uTcsvV5OnS0inACecP'
-    spotify = spotipy.Spotify(client_credentials_manager=SpotifyClientCredentials())
+    spotify = spotipy.Spotify(auth_manager=SpotifyClientCredentials())
 
-    results = spotify.artist_albums(birdy_uri, album_type='album')
+    results = spotify.artist_albums(birdy_uri, include_groups='album')
     albums = results['items']
     while results['next']:
         results = spotify.next(results)
@@ -225,21 +225,20 @@ names of all the albums released by the artist 'Birdy'::
     for album in albums:
         print(album['name'])
 
-Here's another example showing how to get 30 second samples and cover art
-for the top 10 tracks for Led Zeppelin::
+Here's another example showing how to get the cover art of Led Zeppelin's
+albums::
 
     import spotipy
     from spotipy import SpotifyClientCredentials
 
     lz_uri = 'spotify:artist:36QJpDe2go2KgaRleHCDTp'
 
-    spotify = spotipy.Spotify(client_credentials_manager=SpotifyClientCredentials())
-    results = spotify.artist_top_tracks(lz_uri)
+    spotify = spotipy.Spotify(auth_manager=SpotifyClientCredentials())
+    results = spotify.artist_albums(lz_uri, include_groups='album', limit=10)
 
-    for track in results['tracks'][:10]:
-        print('track    : ' + track['name'])
-        print('audio    : ' + track['preview_url'])
-        print('cover art: ' + track['album']['images'][0]['url'])
+    for album in results['items']:
+        print('album    : ' + album['name'])
+        print('cover art: ' + album['images'][0]['url'])
         print()
 
 Finally, here's an example that will get the URL for an artist image given the

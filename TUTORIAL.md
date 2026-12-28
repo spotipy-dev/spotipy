@@ -67,7 +67,7 @@ taylor_uri = 'spotify:artist:06HL4z0CvFAxyc27GXpf02'
 ```
 C. Add the following code that will get all of Taylor's album names from Spotify and iterate through them to print them all to standard output.
 ```
-results = sp.artist_albums(taylor_uri, album_type='album')
+results = sp.artist_albums(taylor_uri, include_groups='album')
 albums = results['items']
 while results['next']:
     results = sp.next(results)
