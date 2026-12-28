@@ -1,10 +1,14 @@
 import os
 import unittest
+from unittest.mock import patch
 
 from spotipy import CLIENT_CREDS_ENV_VARS as CCEV
 from spotipy import (Spotify, SpotifyException, SpotifyImplicitGrant,
                      SpotifyPKCE, prompt_for_user_token)
 from tests import helpers
+
+NEEDS_BROWSER = "needs a person to log in in a browser; run locally"
+REMOVED_FOR_PERSONAL = "Spotify removed this endpoint for Personal-tier apps in February 2026"
 
 
 class SpotipyPlaylistApiTest(unittest.TestCase):
@@ -50,20 +54,25 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         cls.new_playlist_name = 'spotipy-playlist-test'
         cls.new_playlist = helpers.get_spotify_playlist(
             cls.spotify, cls.new_playlist_name, cls.username) or \
-            cls.spotify.user_playlist_create(cls.username, cls.new_playlist_name)
+            cls.spotify.current_user_playlist_create(cls.new_playlist_name)
         cls.new_playlist_uri = cls.new_playlist['uri']
+        # Start from an empty playlist, since it's reused between runs.
+        cls.spotify.playlist_replace_items(cls.new_playlist['id'], [])
 
     @classmethod
     def tearDownClass(cls):
-        cls.spotify.current_user_unfollow_playlist(cls.new_playlist['id'])
+        # The test playlist is kept and reused (found by name in setUpClass):
+        # DELETE /playlists/{id}/followers is gone for Personal-tier apps.
+        cls.spotify.playlist_replace_items(cls.new_playlist['id'], [])
 
+    @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_user_playlists(self):
         playlists = self.spotify.user_playlists(self.username, limit=5)
         self.assertTrue('items' in playlists)
         self.assertGreaterEqual(len(playlists['items']), 1)
 
     def test_playlist_items(self):
-        playlists = self.spotify.user_playlists(self.username, limit=5)
+        playlists = self.spotify.current_user_playlists(limit=50)
         self.assertTrue('items' in playlists)
         for playlist in playlists['items']:
             if playlist['uri'] != self.new_playlist_uri:
@@ -78,6 +87,9 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         self.assertGreaterEqual(len(playlists['items']), 1)
         self.assertLessEqual(len(playlists['items']), 10)
 
+    @unittest.skip("playlist_is_following crashes before 2.26.1 (#1211), and "
+                   "DELETE /playlists/{id}/followers is gone for Personal-tier apps "
+                   "(2.27 moves it to /me/library)")
     def test_current_user_follow_playlist(self):
         playlist_to_follow_id = '4erXB04MxwRAVqcUEpu30O'
         self.spotify.current_user_follow_playlist(playlist_to_follow_id)
@@ -98,24 +110,24 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         self.spotify.playlist_add_items(
             self.new_playlist['id'], self.four_tracks)
         playlist = self.spotify.playlist(self.new_playlist['id'])
-        self.assertEqual(playlist['tracks']['total'], 4)
-        self.assertEqual(len(playlist['tracks']['items']), 4)
+        self.assertEqual(playlist['items']['total'], 4)
+        self.assertEqual(len(playlist['items']['items']), 4)
 
         # replace with 3 other tracks
         self.spotify.playlist_replace_items(self.new_playlist['id'],
                                             self.other_tracks)
         playlist = self.spotify.playlist(self.new_playlist['id'])
-        self.assertEqual(playlist['tracks']['total'], 3)
-        self.assertEqual(len(playlist['tracks']['items']), 3)
+        self.assertEqual(playlist['items']['total'], 3)
+        self.assertEqual(len(playlist['items']['items']), 3)
 
         self.spotify.playlist_remove_all_occurrences_of_items(
             playlist['id'], self.other_tracks)
         playlist = self.spotify.playlist(self.new_playlist['id'])
-        self.assertEqual(playlist["tracks"]["total"], 0)
+        self.assertEqual(playlist["items"]["total"], 0)
 
     def test_get_playlist_by_id(self):
         pl = self.spotify.playlist(self.new_playlist['id'])
-        self.assertEqual(pl["tracks"]["total"], 0)
+        self.assertEqual(pl["items"]["total"], 0)
 
     def test_max_retries_reached_post(self):
         import concurrent.futures
@@ -178,7 +190,7 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         self.spotify.playlist_upload_cover_image(self.new_playlist_uri, dog_base64)
 
         res = self.spotify.playlist_cover_image(self.new_playlist_uri)
-        self.assertEqual(len(res), 1)
+        self.assertGreaterEqual(len(res), 1)  # Spotify now returns several sizes
         first_image = res[0]
         self.assertIn('width', first_image)
         self.assertIn('height', first_image)
@@ -196,6 +208,7 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
             return
         self.fail()
 
+    @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_deprecated_starred(self):
         pl = self.spotify.user_playlist(self.username)
         self.assertTrue(pl["tracks"] is None)
@@ -205,7 +218,7 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         # Test without user due to change from
         # https://developer.spotify.com/community/news/2018/06/12/changes-to-playlist-uris/
         pl = self.spotify.user_playlist(None, self.new_playlist['id'])
-        self.assertEqual(pl["tracks"]["total"], 0)
+        self.assertEqual(pl["items"]["total"], 0)
 
 
 class SpotipyLibraryApiTests(unittest.TestCase):
@@ -291,6 +304,7 @@ class SpotipyLibraryApiTests(unittest.TestCase):
         resp = self.spotify.current_user_saved_albums_contains(self.album_ids)
         self.assertEqual(resp, [False, False])
 
+    @unittest.skip(REMOVED_FOR_PERSONAL + " (/me/episodes/contains; 2.27 moves it to /me/library)")
     def test_current_user_saved_episodes(self):
         # Add
         self.spotify.current_user_saved_episodes_add(self.episode_ids)
@@ -329,6 +343,7 @@ class SpotipyUserApiTests(unittest.TestCase):
 
         cls.spotify = Spotify(auth=token)
 
+    @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_basic_user_profile(self):
         user = self.spotify.user(self.username)
         self.assertEqual(user['id'], self.username.lower())
@@ -352,6 +367,7 @@ class SpotipyUserApiTests(unittest.TestCase):
         self.assertGreaterEqual(len(items), 0)
 
 
+@unittest.skip(REMOVED_FOR_PERSONAL + " (browse categories and new releases)")
 class SpotipyBrowseApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -490,6 +506,7 @@ class SpotipyPlayerApiTests(unittest.TestCase):
         # not much more to test if account is inactive and has no recently played tracks
 
 
+@unittest.skipIf(os.getenv("CI"), NEEDS_BROWSER)
 class SpotipyImplicitGrantTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -507,6 +524,7 @@ class SpotipyImplicitGrantTests(unittest.TestCase):
         self.assertEqual(c_user['display_name'], user['display_name'])
 
 
+@unittest.skipIf(os.getenv("CI"), NEEDS_BROWSER)
 class SpotifyPKCETests(unittest.TestCase):
 
     @classmethod
@@ -530,6 +548,7 @@ class SpotifyQueueApiTests(unittest.TestCase):
     def setUp(self):
         self.spotify = Spotify(auth="test_token")
 
+    @patch.object(Spotify, "_get")
     def test_get_queue(self, mock_get):
         # Mock the response from _get
         mock_get.return_value = {'songs': ['song1', 'song2']}
@@ -543,6 +562,7 @@ class SpotifyQueueApiTests(unittest.TestCase):
         # Check if the response is as expected
         self.assertEqual(response, {'songs': ['song1', 'song2']})
 
+    @patch.object(Spotify, "_post")
     def test_add_to_queue(self, mock_post):
         test_uri = 'spotify:track:123'
 
@@ -553,6 +573,7 @@ class SpotifyQueueApiTests(unittest.TestCase):
         endpoint = f"me/player/queue?uri={test_uri}"
         mock_post.assert_called_with(endpoint)
 
+    @patch.object(Spotify, "_post")
     def test_add_to_queue_with_device_id(self, mock_post):
         test_uri = 'spotify:track:123'
         device_id = 'device123'

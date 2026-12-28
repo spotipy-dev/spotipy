@@ -4,7 +4,9 @@ import requests
 
 
 def get_spotify_playlist(spotify_object, playlist_name, username):
-    playlists = spotify_object.user_playlists(username)
+    # GET /users/{id}/playlists is gone for Personal-tier apps; the test user
+    # is the current user, so list their playlists through /me/playlists.
+    playlists = spotify_object.current_user_playlists()
     while playlists:
         for item in playlists['items']:
             if item['name'] == playlist_name:
