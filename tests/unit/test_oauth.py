@@ -446,3 +446,31 @@ class TestSpotifyPKCE(unittest.TestCase):
         parsed_url = urllibparse.urlparse(url)
         parsed_qs = urllibparse.parse_qs(parsed_url.query)
         self.assertEqual(parsed_qs['state'][0], state)
+
+
+class GetHostPortTest(unittest.TestCase):
+    def test_ipv4_and_hostname_netlocs(self):
+        from spotipy.util import get_host_port
+
+        self.assertEqual(get_host_port("127.0.0.1:8080"), ("127.0.0.1", 8080))
+        self.assertEqual(get_host_port("localhost:8080"), ("localhost", 8080))
+        self.assertEqual(get_host_port("example.com"), ("example.com", None))
+
+    def test_ipv6_loopback_netloc(self):
+        # A bracketed IPv6 redirect URI ("http://[::1]:8080/callback") used
+        # to crash get_auth_response: splitting the netloc on ":" tried to
+        # parse ":1]:8080" as the port.
+        from spotipy.util import get_host_port
+
+        self.assertEqual(get_host_port("[::1]:8080"), ("::1", 8080))
+        self.assertEqual(get_host_port("[::1]"), ("::1", None))
+
+    def test_ipv6_redirect_uri_uses_local_server(self):
+        oauth = SpotifyOAuth(
+            "CLID", "CLISEC", "http://[::1]:8080/callback", open_browser=True
+        )
+        with mock.patch.object(
+            SpotifyOAuth, "_get_auth_response_local_server", return_value="code"
+        ) as local_server:
+            self.assertEqual(oauth.get_auth_response(), "code")
+        local_server.assert_called_once_with(8080, "::1")

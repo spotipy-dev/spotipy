@@ -11,6 +11,7 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- Support IPv6 loopback redirect URIs (`http://[::1]:8080/...`) in the local-server auth flow instead of crashing while parsing the host and port.
 
 ### Removed
 

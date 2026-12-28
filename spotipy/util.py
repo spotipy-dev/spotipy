@@ -6,6 +6,7 @@ __all__ = ["CLIENT_CREDS_ENV_VARS", "prompt_for_user_token"]
 
 import logging
 import os
+import urllib.parse
 import warnings
 from types import TracebackType
 
@@ -123,14 +124,10 @@ def get_host_port(netloc):
         Parameters:
             - netloc - a string representing the network location.
     """
-    if ":" in netloc:
-        host, port = netloc.split(":", 1)
-        port = int(port)
-    else:
-        host = netloc
-        port = None
-
-    return host, port
+    # urlparse handles bracketed IPv6 hosts ("[::1]:8080"), which a plain
+    # split on ":" cannot: the address itself contains colons.
+    parsed = urllib.parse.urlparse("//" + netloc)
+    return parsed.hostname or "", parsed.port
 
 
 def normalize_scope(scope):
