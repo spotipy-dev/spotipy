@@ -24,7 +24,7 @@ Solution:
  - Verify that you are signed in with the correct account on https://spotify.com
  - Remove your current token: `rm .cache-{userid}`
  - Request a new token by adding `show_dialog=True` to `spotipy.Spotify(auth_manager=SpotifyOAuth(show_dialog=True))`
- - Check that `spotipy.me()` shows the correct user id
+ - Check that `sp.current_user()` shows the correct user id
 
 ### Why do I get 401 Unauthorized?
 

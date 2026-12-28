@@ -230,7 +230,8 @@ class DoneWhenTest(unittest.TestCase):
             RedisCacheHandler(mock.Mock(), key="spotipy:u1")
             MemcacheCacheHandler(mock.Mock(), key="spotipy:u1")
             manager = SpotifyOAuth("i", "s", LOOPBACK, cache_handler=_mem())
-            manager.get_access_token(as_dict=True)
+            manager.get_token_info()
+            manager.get_access_token(as_dict=False)
             manager.validate_token(manager.cache_handler.get_cached_token())
 
     def test_every_warning_goes_through_the_helper(self):

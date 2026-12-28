@@ -80,15 +80,17 @@ class AuthManagerWarningsTest(unittest.TestCase):
 
 class StaleWarningsRemovedTest(unittest.TestCase):
 
-    def test_as_dict_no_longer_warns(self):
+    def test_get_token_info_and_as_dict_false_do_not_warn(self):
+        # 3.0: get_access_token() returns the string; get_token_info() the dict.
         manager = SpotifyOAuth("id", "secret", "http://127.0.0.1:8080",
                                cache_handler=MemoryCacheHandler(dict(TOKEN)))
-        caught = all_warnings(manager.get_access_token, as_dict=True)
-        self.assertEqual(caught, [])
+        self.assertEqual(all_warnings(manager.get_token_info), [])
+        self.assertEqual(all_warnings(manager.get_access_token, as_dict=False), [])
+        self.assertEqual(manager.get_token_info()["access_token"], "A")
         creds = SpotifyClientCredentials("id", "secret",
                                          cache_handler=MemoryCacheHandler(dict(TOKEN)))
-        self.assertEqual(all_warnings(creds.get_access_token, as_dict=True), [])
-        self.assertEqual(creds.get_access_token(as_dict=True)["access_token"], "A")
+        self.assertEqual(all_warnings(creds.get_token_info), [])
+        self.assertEqual(creds.get_token_info()["access_token"], "A")
 
     def test_cache_path_and_username_no_longer_warn(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -76,6 +76,7 @@ class SpotifyDeprecatedTest(unittest.TestCase):
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             self.sp.search_markets("q", markets="not-a-list")
+        caught = [w for w in caught if w.category is not SpotipyV3Warning]  # 3.0 removal
         self.assertEqual(len(caught), 2)
         for w in caught:
             self.assertIs(w.category, UserWarning)

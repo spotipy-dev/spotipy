@@ -2,6 +2,7 @@ __all__ = [
     "SpotifyClientCredentials",
     "SpotifyOAuth",
     "SpotifyOauthError",
+    "SpotifyOAuthError",
     "SpotifyStateError",
     "SpotifyImplicitGrant",
     "SpotifyPKCE"
@@ -26,7 +27,8 @@ import requests
 from spotipy import _deprecation
 from spotipy._redact import redact, redact_state
 from spotipy.cache_handler import CacheFileHandler, CacheHandler
-from spotipy.exceptions import SpotifyOauthError, SpotifyStateError
+from spotipy.exceptions import (SpotifyOAuthError, SpotifyOauthError,
+                                SpotifyStateError)
 from spotipy.util import (CLIENT_CREDS_ENV_VARS, REQUESTS_SESSION,
                           get_host_port, normalize_scope)
 
@@ -169,6 +171,26 @@ def _ensure_value(value, env_key):
         msg = f"No {env_key}. Pass it or set a {env_val} environment variable."
         raise SpotifyOauthError(msg)
     return _val
+
+
+_AS_DICT_UNSET = object()
+
+
+def _as_dict_or_warn(as_dict):
+    """Resolve ``get_access_token``'s ``as_dict``, warning where 3.0 changes it."""
+    if as_dict is _AS_DICT_UNSET:
+        _deprecation.warn_once(
+            "get_access_token-dict",
+            "`get_access_token()` returns the token dict in spotipy 2.x but the token "
+            "string in spotipy 3.0. Use `get_token_info()` for the dict, or pass "
+            "`as_dict=False` for the string.")
+        return True
+    if as_dict:
+        _deprecation.warn_once(
+            "get_access_token-as_dict-true",
+            "`get_access_token(as_dict=True)` is removed in spotipy 3.0; use "
+            "`get_token_info()` instead.")
+    return as_dict
 
 
 class SpotifyAuthBase:
@@ -349,7 +371,7 @@ class SpotifyClientCredentials(SpotifyAuthBase):
         # Only the handler spotipy picked changes in 3.0, not one the user set.
         self._default_cache_handler = None if cache_handler else self.cache_handler
 
-    def get_access_token(self, as_dict=True, check_cache=True):
+    def get_access_token(self, as_dict=_AS_DICT_UNSET, check_cache=True):
         """
         If a valid access token is in memory, returns it
         Else fetches a new token and returns it
@@ -357,13 +379,27 @@ class SpotifyClientCredentials(SpotifyAuthBase):
             Parameters:
             - as_dict: a boolean indicating if returning the access token
                 as a token_info dictionary, otherwise it will be returned
-                as a string.
+                as a string. In spotipy 3.0 this method always returns the
+                string; use ``get_token_info()`` for the dictionary.
         """
+        as_dict = _as_dict_or_warn(as_dict)
+        token_info = self._token_info(check_cache=check_cache)
+        return token_info if as_dict else token_info["access_token"]
+
+    def get_token_info(self, check_cache=True):
+        """Return the token info dictionary (``access_token``, ``expires_at``, ...).
+
+        Replaces ``get_access_token(as_dict=True)``, which is removed in spotipy 3.0.
+        """
+        return self._token_info(check_cache=check_cache)
+
+    def _token_info(self, check_cache=True):
+        """Return the token info dict, from the cache or freshly requested."""
 
         if check_cache:
             token_info = self.cache_handler.get_cached_token()
             if token_info and not self.is_token_expired(token_info):
-                return token_info if as_dict else token_info["access_token"]
+                return token_info
 
         token_info = self._request_access_token()
         token_info = self._add_custom_values_to_token_info(token_info)
@@ -375,7 +411,7 @@ class SpotifyClientCredentials(SpotifyAuthBase):
                 "tokens in memory instead: pass `cache_handler=MemoryCacheHandler()` to "
                 "switch now, or `cache_handler=CacheFileHandler(...)` to keep a file.")
         self.cache_handler.save_token_to_cache(token_info)
-        return token_info if as_dict else token_info["access_token"]
+        return token_info
 
     def _request_access_token(self):
         """Gets client credentials access token """
@@ -638,15 +674,31 @@ class SpotifyOAuth(SpotifyAuthBase):
             return self.parse_response_code(response)
         return self.get_auth_response()
 
-    def get_access_token(self, code=None, as_dict=True, check_cache=True):
+    def get_access_token(self, code=None, as_dict=_AS_DICT_UNSET, check_cache=True):
         """ Gets the access token for the app given the code
 
             Parameters:
                 - code: the response code
                 - as_dict: a boolean indicating if returning the access token
                             as a token_info dictionary, otherwise it will be returned
-                            as a string.
+                            as a string. In spotipy 3.0 this method always returns
+                            the string; use ``get_token_info()`` for the dictionary.
         """
+        as_dict = _as_dict_or_warn(as_dict)
+        token_info = self._token_info(code=code, check_cache=check_cache)
+        if token_info is None:
+            return None
+        return token_info if as_dict else token_info["access_token"]
+
+    def get_token_info(self, code=None, check_cache=True):
+        """Return the token info dictionary (``access_token``, ``refresh_token``, ...).
+
+        Replaces ``get_access_token(as_dict=True)``, which is removed in spotipy 3.0.
+        """
+        return self._token_info(code=code, check_cache=check_cache)
+
+    def _token_info(self, code=None, check_cache=True):
+        """Return the token info dict for ``code``, or from the cache."""
         if check_cache:
             token_info = self.validate_token(self.cache_handler.get_cached_token())
             if token_info is not None:
@@ -654,7 +706,7 @@ class SpotifyOAuth(SpotifyAuthBase):
                     token_info = self.refresh_access_token(
                         token_info["refresh_token"]
                     )
-                return token_info if as_dict else token_info["access_token"]
+                return token_info
 
         payload = {
             "redirect_uri": self.redirect_uri,
@@ -683,7 +735,7 @@ class SpotifyOAuth(SpotifyAuthBase):
             token_info = response.json()
             token_info = self._add_custom_values_to_token_info(token_info)
             self.cache_handler.save_token_to_cache(token_info)
-            return token_info if as_dict else token_info["access_token"]
+            return token_info
         except requests.exceptions.HTTPError as http_error:
             self._handle_oauth_error(http_error)
 
@@ -862,7 +914,7 @@ class SpotifyPKCE(SpotifyAuthBase):
     def get_authorize_url(self, state=None):
         """ Gets the URL to use to authorize this app """
         if not self.code_challenge:
-            self.get_pkce_handshake_parameters()
+            self._get_pkce_handshake_parameters()
         payload = {
             "client_id": self.client_id,
             "response_type": "code",
@@ -976,10 +1028,35 @@ class SpotifyPKCE(SpotifyAuthBase):
         return token_info
 
     def get_pkce_handshake_parameters(self):
+        """Removed from the public API in spotipy 3.0: spotipy builds them itself."""
+        _deprecation.warn_removed("`get_pkce_handshake_parameters()`",
+                                  "nothing: spotipy builds the PKCE parameters itself")
+        return self._get_pkce_handshake_parameters()
+
+    def _get_pkce_handshake_parameters(self):
         self.code_verifier = self._get_code_verifier()
         self.code_challenge = self._get_code_challenge()
 
     def get_access_token(self, code=None, check_cache=True):
+        """ Gets the access token for the app
+
+            If the code is not given and no cached token is used, an
+            authentication window will be shown to the user to get a new
+            code.
+
+            Parameters:
+                - code - the response code from authentication
+                - check_cache - if true, checks for a locally stored token
+                                before requesting a new token
+        """
+        token_info = self._token_info(code=code, check_cache=check_cache)
+        return None if token_info is None else token_info["access_token"]
+
+    def get_token_info(self, code=None, check_cache=True):
+        """Return the token info dictionary (``access_token``, ``refresh_token``, ...)."""
+        return self._token_info(code=code, check_cache=check_cache)
+
+    def _token_info(self, code=None, check_cache=True):
         """ Gets the access token for the app
 
             If the code is not given and no cached token is used, an
@@ -999,10 +1076,10 @@ class SpotifyPKCE(SpotifyAuthBase):
                     token_info = self.refresh_access_token(
                         token_info["refresh_token"]
                     )
-                return token_info["access_token"]
+                return token_info
 
         if self.code_verifier is None or self.code_challenge is None:
-            self.get_pkce_handshake_parameters()
+            self._get_pkce_handshake_parameters()
 
         payload = {
             "client_id": self.client_id,
@@ -1029,7 +1106,7 @@ class SpotifyPKCE(SpotifyAuthBase):
             token_info = response.json()
             token_info = self._add_custom_values_to_token_info(token_info)
             self.cache_handler.save_token_to_cache(token_info)
-            return token_info["access_token"]
+            return token_info
         except requests.exceptions.HTTPError as http_error:
             self._handle_oauth_error(http_error)
 

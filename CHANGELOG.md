@@ -12,6 +12,8 @@ Add your changes below.
 Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
 
 ### Added
+- `get_token_info()` on `SpotifyClientCredentials`, `SpotifyOAuth` and `SpotifyPKCE`: returns the token dict. In 3.0, `get_access_token()` returns only the token string.
+- `SpotifyOAuthError`, the same class as `SpotifyOauthError`, spelled like `SpotifyOAuth`. Both names keep working.
 - Docs: "Endpoints and app tiers", listing which methods Spotify refuses on Personal-tier apps (tested live) and which fields newer Personal apps don't receive.
 - `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
@@ -24,6 +26,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - `search(include_external="audio")`, Spotify's parameter for externally hosted audio (from niko's `feature/refresh-endpoints` branch).
 
 ### Changed
+- `SpotipyV3Warning` for the 3.0 clean-ups: `get_access_token()` relying on its dict return (use `get_token_info()`, or `as_dict=False`), `me()` (use `current_user()`), `search_markets()` (use `search(..., market=...)`), reading `SpotifyException.code` (use `http_status`), and `SpotifyPKCE.get_pkce_handshake_parameters()` (not needed).
 - `artist_top_tracks`, `user`, `user_playlists`, `new_releases`, `category` and `categories` no longer warn "deprecated by Spotify": Spotify doesn't deprecate them, it limits them to Business-tier apps and to Personal apps created before Feb 2026. The methods are unchanged. The 8 endpoints Spotify does deprecate keep their warning. See the new "Endpoints and app tiers" docs page.
 - The local login server wakes up every second, so Ctrl+C works on Windows (#957), and it keeps waiting through stray requests such as `/favicon.ico`.
 - The local login server drops a silent connection after 5 s instead of blocking on it.

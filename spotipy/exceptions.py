@@ -6,7 +6,7 @@ class SpotifyException(SpotifyBaseException):
 
     def __init__(self, http_status, code, msg, reason=None, headers=None):
         self.http_status = http_status
-        self.code = code
+        self._code = code
         self.msg = msg
         self.reason = reason
         # `headers` is used to support `Retry-After` in the event of a
@@ -17,8 +17,19 @@ class SpotifyException(SpotifyBaseException):
 
     def __str__(self):
         return (f"http status: {self.http_status}, "
-                f"code: {self.code} - {self.msg}, "
+                f"code: {self._code} - {self.msg}, "
                 f"reason: {self.reason}")
+
+    @property
+    def code(self):
+        """Always -1 for HTTP errors; removed in spotipy 3.0 (use ``http_status``)."""
+        from spotipy import _deprecation  # avoid an import cycle
+        _deprecation.warn_removed("`SpotifyException.code`", "`http_status`")
+        return self._code
+
+    @code.setter
+    def code(self, value):
+        self._code = value
 
 
 class SpotifyRateLimitError(SpotifyException):
@@ -42,6 +53,10 @@ class SpotifyOauthError(SpotifyBaseException):
         self.error_description = error_description
         self.__dict__.update(kwargs)
         super().__init__(message, *args)
+
+
+# Same class, spelled like ``SpotifyOAuth``. Both names work in 2.x and 3.x.
+SpotifyOAuthError = SpotifyOauthError
 
 
 class SpotifyStateError(SpotifyOauthError):

@@ -675,6 +675,8 @@ class Spotify:
             "Searching multiple markets is poorly performing.",
             UserWarning,
         )
+        _deprecation.warn_removed("`search_markets()`",
+                                  "`search(..., market=...)` for each market")
         return self._search_multiple_markets(q, limit, offset, type, markets, total)
 
     def user(self, user):
@@ -1364,15 +1366,16 @@ class Spotify:
 
     def me(self):
         """ Get detailed profile information about the current user.
-            An alias for the 'current_user' method.
+            An alias for the 'current_user' method, removed in spotipy 3.0:
+            use ``current_user()``.
         """
+        _deprecation.warn_removed("`me()`", "`current_user()`")
         return self._get("me/")
 
     def current_user(self):
         """ Get detailed profile information about the current user.
-            An alias for the 'me' method.
         """
-        return self.me()
+        return self._get("me/")
 
     def current_user_playing_track(self, market=None, additional_types=("track",)):
         """ Get information about the current users currently playing track.

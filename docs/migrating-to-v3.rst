@@ -129,6 +129,23 @@ What changes in 3.0
    * - ``redis`` becomes an optional extra
      - (no warning: anyone using ``RedisCacheHandler`` already has it)
      - ``pip install spotipy[redis]``
+   * - ``get_access_token()`` returns the token string, not the dict (``as_dict``
+       is removed)
+     - called without ``as_dict``, or with ``as_dict=True``
+     - ``get_token_info()`` for the dict (from 2.27), or
+       ``get_access_token(as_dict=False)`` for the string
+   * - ``me()`` is removed
+     - called
+     - ``current_user()``
+   * - ``search_markets()`` is removed
+     - called
+     - ``search(..., market=...)`` for each market
+   * - ``SpotifyException.code`` is removed (it was always ``-1``)
+     - read
+     - ``http_status``
+   * - ``SpotifyPKCE.get_pkce_handshake_parameters()`` becomes private
+     - called
+     - nothing: spotipy builds the PKCE parameters itself
    * - The ``spotipy.oauth2`` and ``spotipy.cache_handler`` modules are removed
      - (no warning: in 2.x they are the real modules)
      - ``from spotipy import SpotifyOAuth, CacheFileHandler, ...``, which works
