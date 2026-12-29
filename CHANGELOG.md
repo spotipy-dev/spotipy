@@ -12,6 +12,8 @@ Add your changes below.
 
 ### Fixed
 
+- Accept legacy `spotify:user:<username>:playlist:<id>` URIs when a playlist ID is expected.
+
 ### Removed
 
 ## [2.26.1] - 2026-12-28
