@@ -128,7 +128,7 @@ class Spotify:
     #
     # [1] https://www.iana.org/assignments/uri-schemes/prov/spotify
     # [2] https://developer.spotify.com/documentation/web-api/concepts/spotify-uris-ids
-    _regex_spotify_uri = r'^spotify:(?:(?P<type>track|artist|album|playlist|show|episode|audiobook):(?P<id>[0-9A-Za-z]+)|user:(?P<username>[0-9A-Za-z]+):playlist:(?P<playlistid>[0-9A-Za-z]+))$'  # noqa: E501
+    _regex_spotify_uri = r'^spotify:(?:(?P<type>track|artist|album|playlist|show|episode|audiobook):(?P<id>[0-9A-Za-z]+)|user:(?P<username>[^:/?#\s]+):playlist:(?P<playlistid>[0-9A-Za-z]+)|user:(?P<userid>[^:/?#\s]+))$'  # noqa: E501
 
     # Spotify URLs are defined at [1]. The assumption is made that they are all
     # pointing to open.spotify.com, so a regex is used to parse them as well,
@@ -142,6 +142,11 @@ class Spotify:
     _regex_spotify_url = r'^(http[s]?:\/\/)?open.spotify.com\/(intl-\w\w\/)?(?P<type>track|artist|album|playlist|show|episode|user|audiobook)\/(?P<id>[0-9A-Za-z]+)(\?.*)?$'  # noqa: E501
 
     _regex_base62 = r'^[0-9A-Za-z]+$'
+
+    # User IDs are not always base-62: older accounts chose their own
+    # username, which can contain ".", "-" or "_".
+    _regex_spotify_user_url = r'^(http[s]?:\/\/)?open.spotify.com\/(intl-\w\w\/)?user\/(?P<id>[^:/?#\s]+)\/?(\?.*)?$'  # noqa: E501
+    _regex_spotify_user_id = r'^[^:/?#\s]+$'
 
     def __init__(
         self,
@@ -2124,14 +2129,14 @@ class Spotify:
             'Player command failed: Restriction violated' error
             I therefore recommend leaving device_id as None so that the active device is targeted
 
-            :param uri: song uri, id, or url
+            :param uri: track or episode URI or URL, or a track ID
             :param device_id:
                 the id of a Spotify device.
                 If None, then the active device is used.
 
         """
 
-        uri = self._get_uri("track", uri)
+        uri = self._get_playlist_item_uri(uri)
 
         endpoint = f"me/player/queue?uri={uri}"
 
@@ -2168,14 +2173,22 @@ class Spotify:
             # spotify:user:<username>:playlist:<playlist_id>, so the
             # generic type/id groups are empty for them.
             if uri_match_groups['playlistid'] is not None:
-                if type != 'playlist':
-                    raise SpotifyException(
-                        400, -1, "Unexpected Spotify URI type.")
-                return uri_match_groups['playlistid']
-            if uri_match_groups['type'] != type:
+                uri_type, uri_id = 'playlist', uri_match_groups['playlistid']
+            elif uri_match_groups['userid'] is not None:
+                uri_type, uri_id = 'user', uri_match_groups['userid']
+            else:
+                uri_type, uri_id = uri_match_groups['type'], uri_match_groups['id']
+            if uri_type != type:
                 # TODO change to a ValueError in v3
                 raise SpotifyException(400, -1, "Unexpected Spotify URI type.")
-            return uri_match_groups['id']
+            return uri_id
+
+        if type == 'user':
+            user_url_match = re.search(Spotify._regex_spotify_user_url, id)
+            if user_url_match is not None:
+                return user_url_match['id']
+            if re.search(Spotify._regex_spotify_user_id, id) is not None:
+                return id
 
         url_match = re.search(Spotify._regex_spotify_url, id)
         if url_match is not None:
@@ -2203,7 +2216,11 @@ class Spotify:
         return urllib.parse.quote(user, safe="")
 
     def _get_uri(self, type, id):
-        if self._is_uri(id):
+        uri_match = re.search(Spotify._regex_spotify_uri, id)
+        if uri_match is not None:
+            if uri_match['playlistid'] is not None:
+                # spotify:user:<username>:playlist:<id> -> spotify:playlist:<id>
+                return "spotify:playlist:" + uri_match['playlistid']
             return id
         else:
             return "spotify:" + type + ":" + self._get_id(type, id)

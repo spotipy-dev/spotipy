@@ -58,7 +58,10 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - Docs import from `spotipy` directly (`from spotipy import SpotifyOAuth`). This works in 2.x and 3.0; the `spotipy.oauth2` and `spotipy.cache_handler` modules are removed in 3.0.
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.
 - `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type." (#1258)
-- Legacy `spotify:user:<username>:playlist:<id>` URIs are accepted where a playlist ID is expected (#1256).
+- Legacy `spotify:user:<username>:playlist:<id>` URIs are accepted where a playlist ID is expected (#1256), also when the username contains `.`, `-` or `_`. Methods that send URIs send them as `spotify:playlist:<id>`.
+- `add_to_queue()` accepts episode URLs (a bare ID is still taken as a track).
+- `current_user_following_users()`, `user_follow_users()` and `user_unfollow_users()` accept `spotify:user:` URIs, as documented, and usernames with `.`, `-` or `_` (older accounts) in every form.
+- A test runs every documented ID form (ID, URI, URL with `intl-` and `?si=`) through every method that takes IDs.
 
 ## [2.26.1] - 2026-12-28
 
