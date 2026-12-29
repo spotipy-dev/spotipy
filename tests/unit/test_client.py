@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from urllib3.response import HTTPResponse
 
+import spotipy
 from spotipy import Spotify, SpotifyException
 
 
@@ -61,3 +62,22 @@ class ArtistAlbumsTest(unittest.TestCase):
         self.assertEqual(params['limit'], 5)
         self.assertEqual(params['offset'], 10)
         self.assertEqual(params['include_groups'], 'album,single')
+
+
+class TestGetId(unittest.TestCase):
+    def setUp(self):
+        self.sp = spotipy.Spotify(requests_session=False)
+
+    def test_legacy_user_playlist_uri(self):
+        playlist_id = "37i9dQZF1DXcBWIGoYBM5M"
+        uri = f"spotify:user:spotify:playlist:{playlist_id}"
+        self.assertEqual(self.sp._get_id("playlist", uri), playlist_id)
+
+    def test_legacy_user_playlist_uri_wrong_type(self):
+        uri = "spotify:user:spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"
+        with self.assertRaises(SpotifyException):
+            self.sp._get_id("track", uri)
+
+
+if __name__ == "__main__":
+    unittest.main()

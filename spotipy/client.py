@@ -2202,6 +2202,14 @@ class Spotify:
         uri_match = re.search(Spotify._regex_spotify_uri, id)
         if uri_match is not None:
             uri_match_groups = uri_match.groupdict()
+            # Legacy playlist URIs have the form
+            # spotify:user:<username>:playlist:<playlist_id>, so the
+            # generic type/id groups are empty for them.
+            if uri_match_groups['playlistid'] is not None:
+                if type != 'playlist':
+                    raise SpotifyException(
+                        400, -1, "Unexpected Spotify URI type.")
+                return uri_match_groups['playlistid']
             if uri_match_groups['type'] != type:
                 # TODO change to a ValueError in v3
                 raise SpotifyException(400, -1, "Unexpected Spotify URI type.")
