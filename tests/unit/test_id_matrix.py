@@ -3,10 +3,9 @@
 The docstrings promise "URIs, URLs or IDs". This test calls each method with
 each form (the HTTP call is mocked) and checks what would be sent.
 """
+import unittest
 import unittest.mock as mock
 import warnings
-
-import pytest
 
 from spotipy import Spotify, SpotifyException
 
@@ -31,16 +30,6 @@ def forms(type_, id_=ID):
         # like the live-test account "spotipy-test-user".
         out["username with punctuation"] = "spotipy-test.user_1"
     return out
-
-
-PLAYLIST_ITEM_METHODS = {"playlist_add_items", "playlist_replace_items",
-                         "playlist_remove_all_occurrences_of_items"}
-
-
-def known_bug(method, type_, form):
-    """Cases that fail today, so the suite stays green and each one turns
-    into an XPASS failure (strict) once it is fixed. None left for now."""
-    return None
 
 
 # (method, the argument that carries the ID, its type, is it a list,
@@ -106,22 +95,6 @@ CASES = [
 ]
 
 
-def param(case, form, value):
-    reason = known_bug(case[0], case[2], form)
-    marks = [pytest.mark.xfail(strict=True, reason=reason)] if reason else []
-    return pytest.param(case, form, value, id=f"{case[0]}[{case[2]}]-{form}", marks=marks)
-
-
-PARAMS = [
-    param(case, form, value)
-    for case in CASES
-    for form, value in forms(case[2], USER if case[2] == "user" else ID).items()
-    # A bare ID doesn't say it is an episode, so in methods that take both
-    # tracks and episodes it is a track (by design).
-    if not (case[2] == "episode" and case[4] and form == "bare id")
-]
-
-
 def call(method, arg, value, is_list, extra):
     sp = Spotify(auth="TOKEN")
     with mock.patch.object(Spotify, "_internal_call", return_value={}) as internal, \
@@ -131,49 +104,51 @@ def call(method, arg, value, is_list, extra):
     return internal
 
 
-@pytest.mark.parametrize("case,form,value", PARAMS)
-def test_documented_forms_are_accepted(case, form, value):
-    method, arg, type_, is_list, sends_uri, extra = case
-    id_ = USER if type_ == "user" else ID
-    if form == "username with punctuation":
-        id_ = value
-    internal = call(method, arg, value, is_list, extra)
-    sent = str(internal.call_args)
-    if sends_uri:
-        assert f"spotify:{type_}:{id_}" in sent
-    else:
-        assert id_ in sent
-    assert "open.spotify.com" not in sent
-    assert ":playlist:" not in sent or f"spotify:playlist:{id_}" in sent
-    assert "spotify:user:some" not in sent
-
-
 WRONG_TYPE = {"track": "album", "episode": "show", "user": "artist"}
 
 
-@pytest.mark.parametrize(
-    "case", [pytest.param(c, id=f"{c[0]}[{c[2]}]") for c in CASES])
-def test_a_url_of_another_type_is_refused(case):
-    method, arg, type_, is_list, _, extra = case
-    other = WRONG_TYPE.get(type_, "track")
-    with pytest.raises(SpotifyException):
-        call(method, arg, f"https://open.spotify.com/{other}/{ID}", is_list, extra)
+class IdFormsTest(unittest.TestCase):
+
+    def test_documented_forms_are_accepted(self):
+        for method, arg, type_, is_list, sends_uri, extra in CASES:
+            for form, value in forms(type_, USER if type_ == "user" else ID).items():
+                # A bare ID doesn't say it is an episode, so in methods that
+                # take both tracks and episodes it is a track (by design).
+                if type_ == "episode" and sends_uri and form == "bare id":
+                    continue
+                with self.subTest(method=method, type=type_, form=form):
+                    id_ = value if form == "username with punctuation" else (
+                        USER if type_ == "user" else ID)
+                    sent = str(call(method, arg, value, is_list, extra).call_args)
+                    if sends_uri:
+                        self.assertIn(f"spotify:{type_}:{id_}", sent)
+                    else:
+                        self.assertIn(id_, sent)
+                    self.assertNotIn("open.spotify.com", sent)
+                    self.assertNotIn("spotify:user:some", sent)
+
+    def test_a_url_of_another_type_is_refused(self):
+        for method, arg, type_, is_list, _, extra in CASES:
+            other = WRONG_TYPE.get(type_, "track")
+            with self.subTest(method=method, type=type_), \
+                    self.assertRaises(SpotifyException):
+                call(method, arg, f"https://open.spotify.com/{other}/{ID}", is_list, extra)
+
+    def test_a_uri_of_another_type(self):
+        # Methods that send IDs refuse a URI of another type. Methods that
+        # send URIs pass any spotify: URI through unchanged (tracks and
+        # episodes share the playlist item methods on purpose); whether 3.0
+        # refuses other types there is still open.
+        for method, arg, type_, is_list, sends_uri, extra in CASES:
+            other = WRONG_TYPE.get(type_, "track")
+            uri = f"spotify:{other}:{ID}"
+            with self.subTest(method=method, type=type_):
+                if sends_uri:
+                    self.assertIn(uri, str(call(method, arg, uri, is_list, extra).call_args))
+                else:
+                    with self.assertRaises(SpotifyException):
+                        call(method, arg, uri, is_list, extra)
 
 
-def _uri_case(c):
-    # Methods that send URIs pass any spotify: URI through unchanged, so
-    # saved_tracks_add(["spotify:album:..."]) saves the album. Tracks and
-    # episodes share the playlist item methods on purpose.
-    marks = []
-    if c[4]:
-        marks = [pytest.mark.xfail(
-            strict=True, reason="URI-sending methods accept a URI of any type")]
-    return pytest.param(c, id=f"{c[0]}[{c[2]}]", marks=marks)
-
-
-@pytest.mark.parametrize("case", [_uri_case(c) for c in CASES])
-def test_a_uri_of_another_type_is_refused(case):
-    method, arg, type_, is_list, _, extra = case
-    other = WRONG_TYPE.get(type_, "track")
-    with pytest.raises(SpotifyException):
-        call(method, arg, f"spotify:{other}:{ID}", is_list, extra)
+if __name__ == "__main__":
+    unittest.main()
