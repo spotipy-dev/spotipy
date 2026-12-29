@@ -218,7 +218,9 @@ class SpotifyAuthBase:
         """The ``state`` for a login spotipy runs itself (local server or paste).
 
         The user's own ``state`` if they gave one, else a fresh random one, so
-        the redirect can't be forged (CSRF). Web apps that build the authorize
+        a redirect with a wrong ``state`` is refused (CSRF). In 2.27 a redirect
+        with no ``state`` at all is still accepted with a ``SpotipyV3Warning``;
+        3.0 refuses it. Web apps that build the authorize
         URL themselves and call ``get_access_token(code=...)`` never get here.
 
         A subclass whose ``get_authorize_url``/``_open_auth_url`` override takes
@@ -921,7 +923,7 @@ class SpotifyPKCE(SpotifyAuthBase):
     def get_authorize_url(self, state=None):
         """ Gets the URL to use to authorize this app """
         if not self.code_challenge:
-            self._get_pkce_handshake_parameters()
+            self._handshake()
         payload = {
             "client_id": self.client_id,
             "response_type": "code",
@@ -1040,6 +1042,13 @@ class SpotifyPKCE(SpotifyAuthBase):
                                   "nothing: spotipy builds the PKCE parameters itself")
         return self._get_pkce_handshake_parameters()
 
+    def _handshake(self):
+        # 2.x called the public method: keep using a subclass override or mock of it
+        method = getattr(self.get_pkce_handshake_parameters, "__func__", None)
+        if method is not _ORIGINAL_PKCE_HANDSHAKE:
+            return self.get_pkce_handshake_parameters()
+        return self._get_pkce_handshake_parameters()
+
     def _get_pkce_handshake_parameters(self):
         self.code_verifier = self._get_code_verifier()
         self.code_challenge = self._get_code_challenge()
@@ -1086,7 +1095,7 @@ class SpotifyPKCE(SpotifyAuthBase):
                 return token_info
 
         if self.code_verifier is None or self.code_challenge is None:
-            self._get_pkce_handshake_parameters()
+            self._handshake()
 
         payload = {
             "client_id": self.client_id,
@@ -1181,6 +1190,10 @@ class SpotifyPKCE(SpotifyAuthBase):
             "`auth_manager.cache_handler.save_token_to_cache(token_info)`")
         self.cache_handler.save_token_to_cache(token_info)
         return None
+
+
+# Saved once, so a later class-level patch of the public method is detected.
+_ORIGINAL_PKCE_HANDSHAKE = SpotifyPKCE.get_pkce_handshake_parameters
 
 
 class SpotifyImplicitGrant(SpotifyAuthBase):

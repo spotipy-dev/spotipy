@@ -851,6 +851,10 @@ class Spotify:
         _deprecation.warn_removed(
             "`user_playlist_tracks(...)`",
             "`playlist_items(playlist_id, ..., additional_types=('track',))`")
+        if self._replaced("playlist_tracks"):
+            # 2.x called playlist_tracks(); keep using a subclass override or mock of it
+            return self.playlist_tracks(
+                playlist_id, limit=limit, offset=offset, fields=fields, market=market)
         return self.playlist_items(
             playlist_id,
             limit=limit,
@@ -1380,7 +1384,7 @@ class Spotify:
     def current_user(self):
         """ Get detailed profile information about the current user.
         """
-        if getattr(self.me, "__func__", None) is not Spotify.me:
+        if self._replaced("me"):
             return self.me()  # 2.x: a subclass override or a mock of me() is still used
         return self._get("me/")
 
@@ -2205,6 +2209,11 @@ class Spotify:
         # TODO change to a ValueError in v3
         raise SpotifyException(400, -1, "Unsupported URL / URI.")
 
+    def _replaced(self, name):
+        """True if a subclass, a mock or a patch (on the instance or the class)
+        replaced the 2.x method ``name``, so internal calls keep using it."""
+        return getattr(getattr(self, name), "__func__", None) is not _ORIGINAL_METHODS[name]
+
     def _get_user_id(self, user):
         """Return a user id that is safe to put in a URL path.
 
@@ -2319,3 +2328,7 @@ class Spotify:
             endpoint += f'&market={market}'
 
         return self._get(endpoint)
+
+
+# The methods as defined above, saved once so a later class-level patch is detected.
+_ORIGINAL_METHODS = {"me": Spotify.me, "playlist_tracks": Spotify.playlist_tracks}

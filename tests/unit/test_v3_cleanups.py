@@ -259,3 +259,41 @@ class ReviewFollowUpTest(unittest.TestCase):
             self.assertEqual(sp.current_user(), {"id": "instance-mock"})
         with mock.patch.object(spotipy.Spotify, "me", return_value={"id": "class-mock"}):
             self.assertEqual(sp.current_user(), {"id": "class-mock"})
+
+    def test_current_user_uses_a_class_patch_of_me_with_autospec_or_new(self):
+        sp = spotipy.Spotify(auth="T")
+        with mock.patch.object(spotipy.Spotify, "me", autospec=True,
+                               return_value={"id": "autospec"}):
+            self.assertEqual(sp.current_user(), {"id": "autospec"})
+        with mock.patch.object(spotipy.Spotify, "me", new=lambda self: {"id": "new"}):
+            self.assertEqual(sp.current_user(), {"id": "new"})
+
+    def test_user_playlist_tracks_uses_an_overridden_playlist_tracks(self):
+        class MySpotify(spotipy.Spotify):
+            def playlist_tracks(self, playlist_id, **kwargs):
+                return {"from": "override", "id": playlist_id}
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            result = MySpotify(auth="T").user_playlist_tracks(playlist_id="P")
+        self.assertEqual(result, {"from": "override", "id": "P"})
+
+    def test_pkce_uses_an_overridden_handshake(self):
+        class FixedVerifier(SpotifyPKCE):
+            def get_pkce_handshake_parameters(self):
+                self.code_verifier = "v" * 43
+                self.code_challenge = "fixed-challenge"
+
+        auth = FixedVerifier(client_id="C", redirect_uri=REDIRECT,
+                             cache_handler=MemoryCacheHandler())
+        _, msgs, _ = v3_warnings(auth.get_authorize_url)
+        self.assertIn("code_challenge=fixed-challenge", auth.get_authorize_url())
+        self.assertEqual(auth.code_verifier, "v" * 43)
+        self.assertEqual(msgs, [])  # the override doesn't call the removed method
+
+    def test_pkce_without_override_does_not_warn(self):
+        auth = SpotifyPKCE(client_id="C", redirect_uri=REDIRECT,
+                           cache_handler=MemoryCacheHandler())
+        url, msgs, _ = v3_warnings(auth.get_authorize_url)
+        self.assertIn("code_challenge=", url)
+        self.assertEqual(msgs, [])
