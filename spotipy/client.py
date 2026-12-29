@@ -1219,7 +1219,7 @@ class Spotify:
                 - position - the position to add the tracks
         """
         plid = self._get_id("playlist", playlist_id)
-        ftracks = [self._get_uri("track", tid) for tid in items]
+        ftracks = [self._get_playlist_item_uri(item) for item in items]
         return self._post(
             f"playlists/{plid}/items",
             payload=ftracks,
@@ -1234,7 +1234,7 @@ class Spotify:
                 - items - list of track/episode ids to comprise playlist
         """
         plid = self._get_id("playlist", playlist_id)
-        ftracks = [self._get_uri("track", tid) for tid in items]
+        ftracks = [self._get_playlist_item_uri(item) for item in items]
         payload = {"uris": ftracks}
         return self._put(
             f"playlists/{plid}/items", payload=payload
@@ -1284,7 +1284,7 @@ class Spotify:
         """
 
         plid = self._get_id("playlist", playlist_id)
-        ftracks = [self._get_uri("track", tid) for tid in items]
+        ftracks = [self._get_playlist_item_uri(item) for item in items]
         payload = {"items": [{"uri": track} for track in ftracks]}
         if snapshot_id:
             payload["snapshot_id"] = snapshot_id
@@ -1312,7 +1312,7 @@ class Spotify:
         for tr in items:
             ftracks.append(
                 {
-                    "uri": self._get_uri("track", tr["uri"]),
+                    "uri": self._get_playlist_item_uri(tr["uri"]),
                     "positions": tr["positions"],
                 }
             )
@@ -2164,6 +2164,14 @@ class Spotify:
         uri_match = re.search(Spotify._regex_spotify_uri, id)
         if uri_match is not None:
             uri_match_groups = uri_match.groupdict()
+            # Legacy playlist URIs have the form
+            # spotify:user:<username>:playlist:<playlist_id>, so the
+            # generic type/id groups are empty for them.
+            if uri_match_groups['playlistid'] is not None:
+                if type != 'playlist':
+                    raise SpotifyException(
+                        400, -1, "Unexpected Spotify URI type.")
+                return uri_match_groups['playlistid']
             if uri_match_groups['type'] != type:
                 # TODO change to a ValueError in v3
                 raise SpotifyException(400, -1, "Unexpected Spotify URI type.")
@@ -2199,6 +2207,16 @@ class Spotify:
             return id
         else:
             return "spotify:" + type + ":" + self._get_id(type, id)
+
+    def _get_playlist_item_uri(self, item):
+        """ Return the URI of a track or episode.
+
+            An ID doesn't say which of the two it is, so it is taken as a track.
+        """
+        url_match = re.search(Spotify._regex_spotify_url, item)
+        if url_match is not None and url_match["type"] == "episode":
+            return self._get_uri("episode", item)
+        return self._get_uri("track", item)
 
     def _is_uri(self, uri):
         return re.search(Spotify._regex_spotify_uri, uri) is not None
