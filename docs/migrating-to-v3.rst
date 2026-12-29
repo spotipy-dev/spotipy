@@ -140,6 +140,12 @@ What changes in 3.0
    * - ``search_markets()`` is removed
      - called
      - ``search(..., market=...)`` for each market
+   * - A URI of another type is refused where a URI is sent (for example
+       ``current_user_saved_tracks_add(["spotify:album:..."])``, which saves the
+       album in 2.x); tracks and episodes stay interchangeable in the playlist
+       item methods and ``add_to_queue()``
+     - called with such a URI
+     - the method for that type (``current_user_saved_albums_add()``)
    * - ``SpotifyException.code`` is removed (it was always ``-1``)
      - read
      - ``http_status``

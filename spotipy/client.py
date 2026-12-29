@@ -2224,9 +2224,28 @@ class Spotify:
             raise SpotifyException(400, -1, f"Invalid user id: {user!r}")
         return urllib.parse.quote(user, safe="")
 
-    def _get_uri(self, type, id):
+    def _get_uri(self, type, id, also=()):
+        """ The URI for ``id`` (a URI, URL or ID of ``type``). A URI of another
+            type than ``type`` (or ``also``) is still passed on, with a warning:
+            spotipy 3.0 refuses it.
+        """
         uri_match = re.search(Spotify._regex_spotify_uri, id)
         if uri_match is not None:
+            if uri_match['playlistid'] is not None:
+                uri_type = 'playlist'
+            elif uri_match['userid'] is not None:
+                uri_type = 'user'
+            else:
+                uri_type = uri_match['type']
+            if uri_type != type and uri_type not in also:
+                expected = " or ".join((type,) + tuple(also))
+
+                def an(word):
+                    return ("an " if word[0] in "aeiou" else "a ") + word
+                _deprecation.warn(
+                    f"Got {an(uri_type)} URI ({id}) where {an(expected)} is expected. "
+                    f"It is passed on as is in spotipy 2.x; spotipy 3.0 raises "
+                    f"SpotifyInvalidURIError. Pass {an(expected)} URI, URL or ID.")
             if uri_match['playlistid'] is not None:
                 # spotify:user:<username>:playlist:<id> -> spotify:playlist:<id>
                 return "spotify:playlist:" + uri_match['playlistid']
@@ -2242,7 +2261,7 @@ class Spotify:
         url_match = re.search(Spotify._regex_spotify_url, item)
         if url_match is not None and url_match["type"] == "episode":
             return self._get_uri("episode", item)
-        return self._get_uri("track", item)
+        return self._get_uri("track", item, also=("episode",))
 
     def _is_uri(self, uri):
         return re.search(Spotify._regex_spotify_uri, uri) is not None

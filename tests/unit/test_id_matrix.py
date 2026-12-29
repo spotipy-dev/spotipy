@@ -7,7 +7,7 @@ import unittest
 import unittest.mock as mock
 import warnings
 
-from spotipy import Spotify, SpotifyException
+from spotipy import Spotify, SpotifyException, SpotipyV3Warning
 
 ID = "6rqhFgbbKwnb9MLmUQDhG6"
 USER = "spotipyuser"
@@ -95,12 +95,16 @@ CASES = [
 ]
 
 
-def call(method, arg, value, is_list, extra):
+def call(method, arg, value, is_list, extra, caught=None):
+    """Call ``method`` with the HTTP call mocked; collect SpotipyV3Warnings in ``caught``."""
     sp = Spotify(auth="TOKEN")
     with mock.patch.object(Spotify, "_internal_call", return_value={}) as internal, \
-            warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+            warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
         getattr(sp, method)(**{arg: [value] if is_list else value}, **extra)
+    if caught is not None:
+        caught.extend(str(w.message) for w in recorded
+                      if issubclass(w.category, SpotipyV3Warning))
     return internal
 
 
@@ -119,7 +123,9 @@ class IdFormsTest(unittest.TestCase):
                 with self.subTest(method=method, type=type_, form=form):
                     id_ = value if form == "username with punctuation" else (
                         USER if type_ == "user" else ID)
-                    sent = str(call(method, arg, value, is_list, extra).call_args)
+                    caught = []
+                    sent = str(call(method, arg, value, is_list, extra, caught).call_args)
+                    self.assertEqual(caught, [])
                     if sends_uri:
                         self.assertIn(f"spotify:{type_}:{id_}", sent)
                     else:
@@ -134,17 +140,33 @@ class IdFormsTest(unittest.TestCase):
                     self.assertRaises(SpotifyException):
                 call(method, arg, f"https://open.spotify.com/{other}/{ID}", is_list, extra)
 
+    def test_tracks_and_episodes_mix_in_playlist_items_without_warning(self):
+        for method in ("playlist_add_items", "playlist_replace_items",
+                       "playlist_remove_all_occurrences_of_items"):
+            with self.subTest(method=method):
+                caught = []
+                call(method, "items", f"spotify:episode:{ID}", True,
+                     {"playlist_id": ID}, caught)
+                self.assertEqual(caught, [])
+        caught = []
+        call("add_to_queue", "uri", f"spotify:episode:{ID}", False, {}, caught)
+        self.assertEqual(caught, [])
+
     def test_a_uri_of_another_type(self):
         # Methods that send IDs refuse a URI of another type. Methods that
-        # send URIs pass any spotify: URI through unchanged (tracks and
-        # episodes share the playlist item methods on purpose); whether 3.0
-        # refuses other types there is still open.
+        # send URIs still pass it on in 2.x, with a SpotipyV3Warning: 3.0
+        # refuses it (D74).
         for method, arg, type_, is_list, sends_uri, extra in CASES:
             other = WRONG_TYPE.get(type_, "track")
             uri = f"spotify:{other}:{ID}"
             with self.subTest(method=method, type=type_):
                 if sends_uri:
-                    self.assertIn(uri, str(call(method, arg, uri, is_list, extra).call_args))
+                    caught = []
+                    sent = str(call(method, arg, uri, is_list, extra, caught).call_args)
+                    self.assertIn(uri, sent)
+                    self.assertEqual(len(caught), 1)
+                    expected = rf"where an? [a-z ]*\b{type_}\b[a-z ]* is expected"
+                    self.assertRegex(caught[0], expected)
                 else:
                     with self.assertRaises(SpotifyException):
                         call(method, arg, uri, is_list, extra)
