@@ -460,7 +460,8 @@ class Spotify:
                 - album_type - deprecated, removed in spotipy 3.0: use ``include_groups``.
                 - include_groups - the types of items to return. One or more of 'album', 'single',
                                    'appears_on', 'compilation'. If multiple types are desired,
-                                   pass in a comma separated string; e.g., 'album,single'.
+                                   pass in a list or a comma separated string; e.g.,
+                                   'album,single'.
                 - country - deprecated, removed in spotipy 3.0: use ``market``.
                 - limit  - the number of albums to return
                 - offset - the index of the first album to return
@@ -476,7 +477,7 @@ class Spotify:
         trid = self._get_id("artist", artist_id)
         return self._get(
             "artists/" + trid + "/albums",
-            include_groups=include_groups,
+            include_groups=_comma_list(include_groups),
             market=market,
             limit=limit,
             offset=offset,
@@ -652,7 +653,7 @@ class Spotify:
                 - include_external - pass "audio" to include externally hosted audio
                                      content in the results (marked playable).
         """
-        params = dict(q=q, limit=limit, offset=offset, type=type, market=market)
+        params = dict(q=q, limit=limit, offset=offset, type=_comma_list(type), market=market)
         if include_external is not None:
             params["include_external"] = include_external
         return self._get("search", **params)
@@ -1000,7 +1001,7 @@ class Spotify:
         _deprecation.warn_removed("`user_playlist_add_tracks(...)`",
                                   "`playlist_add_items(playlist_id, tracks)`")
 
-        tracks = [self._get_uri("track", tid) for tid in tracks]
+        tracks = [self._get_uri("track", tid, also=("episode",)) for tid in tracks]
         return self.playlist_add_items(playlist_id, tracks, position)
 
     def user_playlist_add_episodes(
@@ -1023,7 +1024,7 @@ class Spotify:
         _deprecation.warn_removed("`user_playlist_add_episodes(...)`",
                                   "`playlist_add_items(playlist_id, episodes)`")
 
-        episodes = [self._get_uri("episode", tid) for tid in episodes]
+        episodes = [self._get_uri("episode", tid, also=("track",)) for tid in episodes]
         return self.playlist_add_items(playlist_id, episodes, position)
 
     def user_playlist_replace_tracks(self, user, playlist_id, tracks):
@@ -1384,6 +1385,7 @@ class Spotify:
             - uris - a list of URIs to check for following status. Maximum: 40 ids.
 
         """
+        uris = list(uris)
         valid_uris = [uri for uri in uris if self._is_uri(uri)]
         if len(valid_uris) != len(uris):
             skipped = [uri for uri in uris if not self._is_uri(uri)]
@@ -2298,6 +2300,7 @@ class Spotify:
         return re.search(Spotify._regex_spotify_uri, uri) is not None
 
     def _search_multiple_markets(self, q, limit, offset, type, markets, total):
+        type = _comma_list(type)
         if total and limit > total:
             limit = total
             _deprecation.warn(f"limit was auto-adjusted to equal {total} "

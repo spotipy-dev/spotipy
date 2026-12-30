@@ -85,8 +85,8 @@ What changes in 3.0
      - ``SpotifyOAuth`` with ``Spotify(auth_manager=...)``
    * - ``get_cached_token()`` and ``_save_token_info()`` on auth managers are removed
      - called
-     - ``auth_manager.cache_handler.get_cached_token()`` /
-       ``save_token_to_cache()``
+     - ``auth_manager.get_token_info(login=False)`` (from 2.27) /
+       ``auth_manager.cache_handler.save_token_to_cache()``
    * - A ``localhost`` or non-loopback ``http://`` redirect URI raises
      - ``SpotifyOAuth``/``SpotifyPKCE`` is created with one
      - ``http://127.0.0.1:<port>/...`` (register it in the Spotify dashboard)
@@ -151,10 +151,12 @@ What changes in 3.0
    * - ``SpotifyPKCE.get_pkce_handshake_parameters()`` becomes private
      - called
      - nothing: spotipy builds the PKCE parameters itself
-   * - ``check_cache=`` is removed from ``get_access_token()`` and
-       ``get_token_info()``
-     - ``check_cache=False`` is passed
-     - remove the cached token first to get a new one
+   * - A ``code`` passed to ``get_access_token()`` or ``get_token_info()`` is
+       always exchanged (2.x ignores it when a token is cached, which in an app
+       with several users can return another user's token)
+     - a ``code`` is ignored
+     - ``check_cache=False`` to exchange the ``code`` now, or no ``code`` to use
+       the cached token
    * - ``validate_token()`` becomes private
      - called
      - ``get_token_info(login=False)`` (from 2.27): the cached token, refreshed
@@ -178,5 +180,5 @@ What changes in 3.0
      - ``result["audio_features"]``
 
 Methods that Spotify deprecated (``audio_features``, ``recommendations``,
-``featured_playlists`` and others) emit a ``DeprecationWarning`` instead: they
+``featured_playlists`` and others) emit a ``DeprecationWarning``: they
 may stop working at Spotify's end, but they remain available in spotipy 3.0.

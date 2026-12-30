@@ -127,9 +127,8 @@ def rows(sp):
         "CacheHandler subclass missing a method": _incomplete_cache_handler,
         "RedisCacheHandler without key=": lambda: RedisCacheHandler(mock.Mock()),
         "MemcacheCacheHandler without key=": lambda: MemcacheCacheHandler(mock.Mock()),
-        "check_cache=False": lambda: SpotifyOAuth(
-            "i", "s", LOOPBACK, cache_handler=_mem()).get_token_info(
-                check_cache=False, login=False),
+        "code ignored for a cached token": lambda: SpotifyOAuth(
+            "i", "s", LOOPBACK, cache_handler=_mem()).get_token_info(code="CODE"),
         "validate_token()": lambda: SpotifyOAuth(
             "i", "s", LOOPBACK, cache_handler=_mem()).validate_token(None),
         "current_user_playing_track()": lambda: sp.current_user_playing_track(),
@@ -166,7 +165,7 @@ PHRASES = {
         ("playlist_remove_specific_occurrences_of_items(",),
     "SpotifyImplicitGrant": ("SpotifyPKCE",),
     "util.prompt_for_user_token": ("auth_manager=SpotifyOAuth",),
-    "get_cached_token()": ("cache_handler.get_cached_token()",),
+    "get_cached_token()": ("get_token_info(login=False)",),
     "_save_token_info()": ("cache_handler.save_token_to_cache(",),
     "localhost redirect URI": ("127.0.0.1",),
     "non-loopback http redirect URI": ("https://",),
@@ -181,7 +180,7 @@ PHRASES = {
     "CacheHandler subclass missing a method": ("abstract base class", "save_token_to_cache"),
     "RedisCacheHandler without key=": ("key=",),
     "MemcacheCacheHandler without key=": ("key=",),
-    "check_cache=False": ("cache file",),
+    "code ignored for a cached token": ("check_cache=False", "someone else"),
     "validate_token()": ("get_token_info(login=False)",),
     "current_user_playing_track()": ("currently_playing()",),
     "current_user_saved_items() non-URI": ("ValueError", "spotify:artist:"),

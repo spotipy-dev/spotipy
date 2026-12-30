@@ -99,7 +99,9 @@ def prompt_for_user_token(
     # if not in the cache, then create a new (this will send
     # the user to a web page where they can authorize this app)
 
-    token_info = sp_oauth._check_token(sp_oauth.cache_handler.get_cached_token())
+    # A custom manager may not inherit from spotipy's, so it may lack _check_token.
+    check_token = getattr(sp_oauth, "_check_token", sp_oauth.validate_token)
+    token_info = check_token(sp_oauth.cache_handler.get_cached_token())
 
     if not token_info:
         code = sp_oauth.get_auth_response()

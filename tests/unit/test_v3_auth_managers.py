@@ -46,9 +46,11 @@ class AuthManagerWarningsTest(unittest.TestCase):
             with self.subTest(name):
                 caught = v3_warnings(manager.get_cached_token)
                 self.assertEqual(len(caught), 1)
+                # SpotifyImplicitGrant has no get_token_info().
+                use = ("cache_handler.get_cached_token()" if name == "SpotifyImplicitGrant"
+                       else "get_token_info(login=False)")
                 self.assertIn(f"`{name}.get_cached_token()` is removed in spotipy 3.0; use "
-                              "`auth_manager.validate_token(auth_manager.cache_handler."
-                              "get_cached_token())`", str(caught[0].message))
+                              f"`auth_manager.{use}`", str(caught[0].message))
                 self.assertEqual(caught[0].filename, __file__)
                 caught = v3_warnings(manager._save_token_info, dict(TOKEN))
                 self.assertEqual(len(caught), 1)
