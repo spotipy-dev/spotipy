@@ -46,7 +46,7 @@ class LoginFalseTest(unittest.TestCase):
                 self.assertEqual(manager.get_token_info(login=False)["access_token"], "NEW")
                 refresh.assert_called_once_with("R")
 
-    def test_internal_calls_do_not_warn_about_validate_token(self):
+    def test_reading_the_token_does_not_warn(self):
         manager = SpotifyOAuth("i", "s", LOOPBACK, cache_handler=MemoryCacheHandler(VALID))
         with warnings.catch_warnings():
             warnings.simplefilter("error")
@@ -172,6 +172,20 @@ class CodeAndRevokedTokenTest(unittest.TestCase):
                 self.assertIsNone(manager.get_token_info(login=False))
                 with self.assertRaises(SpotifyOauthError):
                     manager.get_token_info()
+
+    def test_a_fresh_code_replaces_a_revoked_token(self):
+        def post(url, data, **_):
+            if data["grant_type"] == "refresh_token":
+                return _response(400, {"error": "invalid_grant"})
+            return _response(200, {"access_token": "NEW", "refresh_token": "R2",
+                                   "expires_in": 3600, "scope": ""})
+        for login in (True, False):
+            for manager in self.managers(dict(EXPIRED)):
+                with self.subTest(type(manager).__name__, login=login), \
+                        mock.patch.object(manager._session, "post", side_effect=post):
+                    token_info = manager.get_token_info("CODE", login=login)
+                    self.assertEqual(token_info["access_token"], "NEW")
+                    self.assertEqual(manager.cache_handler.get_cached_token(), token_info)
 
     def test_other_refresh_errors_still_raise(self):
         for manager in self.managers(dict(EXPIRED)):

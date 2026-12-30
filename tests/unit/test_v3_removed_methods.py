@@ -37,7 +37,7 @@ REMOVED_METHODS = [
     ("user_playlist_create", ("u", "name"), "current_user_playlist_create("),
     ("user_playlist_remove_specific_occurrences_of_tracks",
      ("u", PLAYLIST, [{"uri": TRACK, "positions": [0]}]),
-     "playlist_remove_specific_occurrences_of_items("),
+     "playlist_remove_all_occurrences_of_items("),
 ]
 
 

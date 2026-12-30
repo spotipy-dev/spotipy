@@ -43,7 +43,7 @@ def prompt_for_user_token(
 
         .. deprecated::
             Removed in spotipy 3.0. Use
-            ``spotipy.Spotify(auth_manager=SpotifyOAuth(scope=...))`` instead.
+            ``spotipy.Spotify(auth_manager=SpotifyOAuth(username=..., scope=...))`` instead.
 
         Parameters:
             - username - the Spotify username. (optional)
@@ -57,7 +57,7 @@ def prompt_for_user_token(
     """
     _deprecation.warn_removed(
         "`util.prompt_for_user_token(...)`",
-        "`spotipy.Spotify(auth_manager=SpotifyOAuth(scope=...))`")
+        "`spotipy.Spotify(auth_manager=SpotifyOAuth(username=..., scope=...))`")
 
     if not oauth_manager:
         if not client_id:
@@ -99,9 +99,7 @@ def prompt_for_user_token(
     # if not in the cache, then create a new (this will send
     # the user to a web page where they can authorize this app)
 
-    # A custom manager may not inherit from spotipy's, so it may lack _check_token.
-    check_token = getattr(sp_oauth, "_check_token", sp_oauth.validate_token)
-    token_info = check_token(sp_oauth.cache_handler.get_cached_token())
+    token_info = sp_oauth.validate_token(sp_oauth.cache_handler.get_cached_token())
 
     if not token_info:
         code = sp_oauth.get_auth_response()

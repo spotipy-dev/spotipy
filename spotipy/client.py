@@ -753,7 +753,8 @@ class Spotify:
         """
         _deprecation.warn_removed(
             "`playlist_tracks(...)`",
-            "`playlist_items(playlist_id, ..., additional_types=('track',))`")
+            "`playlist_items(playlist_id, ..., additional_types=('track',))` (its default "
+            "`limit` is 50, not 100)")
         return self.playlist_items(playlist_id, fields, limit, offset,
                                    market, additional_types)
 
@@ -858,7 +859,8 @@ class Spotify:
         """
         _deprecation.warn_removed(
             "`user_playlist_tracks(...)`",
-            "`playlist_items(playlist_id, ..., additional_types=('track',))`")
+            "`playlist_items(playlist_id, ..., additional_types=('track',))` (its default "
+            "`limit` is 50, not 100)")
         if self._replaced("playlist_tracks"):
             # 2.x called playlist_tracks(); keep using a subclass override or mock of it
             return self.playlist_tracks(
@@ -1013,7 +1015,8 @@ class Spotify:
 
             .. deprecated::
             Removed in spotipy 3.0. Use
-            `playlist_add_items(playlist_id, episodes)` instead.
+            `playlist_add_items(playlist_id, episodes)` instead, with episode URIs or
+            URLs: it takes a bare ID as a track.
 
             Parameters:
                 - user - the id of the user
@@ -1022,7 +1025,8 @@ class Spotify:
                 - position - the position to add the episodes
         """
         _deprecation.warn_removed("`user_playlist_add_episodes(...)`",
-                                  "`playlist_add_items(playlist_id, episodes)`")
+                                  "`playlist_add_items(playlist_id, episodes)` with episode "
+                                  "URIs or URLs (a bare ID is taken as a track)")
 
         episodes = [self._get_uri("episode", tid, also=("track",)) for tid in episodes]
         return self.playlist_add_items(playlist_id, episodes, position)
@@ -1110,8 +1114,10 @@ class Spotify:
             Removes specific occurrences of the given tracks from the given playlist
 
             .. deprecated::
-            Removed in spotipy 3.0 (Spotify removed its endpoint). Use
-            `playlist_remove_specific_occurrences_of_items(playlist_id, items)` instead.
+            Removed in spotipy 3.0 (Spotify removed its endpoint). Spotify now ignores
+            positions: remove every copy with
+            `playlist_remove_all_occurrences_of_items(playlist_id, items)`, then add back
+            the ones to keep with `playlist_add_items(..., position=...)`.
 
             Parameters:
                 - user - the id of the user
@@ -1126,7 +1132,9 @@ class Spotify:
         _deprecation.warn_removed(
             "`user_playlist_remove_specific_occurrences_of_tracks(...)` (Spotify removed "
             "its endpoint)",
-            "`playlist_remove_specific_occurrences_of_items(playlist_id, items)`")
+            "`playlist_remove_all_occurrences_of_items(playlist_id, items)`, which removes "
+            "every copy of a track (Spotify ignores positions now), then add back the "
+            "copies to keep with `playlist_add_items(..., position=...)`,")
         plid = self._get_id("playlist", playlist_id)
         ftracks = []
         for tr in tracks:
@@ -1180,7 +1188,8 @@ class Spotify:
                     if they follow the playlist. Maximum: 5 ids.
         """
         _deprecation.warn_removed("`user_playlist_is_following(...)`",
-                                  "`current_user_saved_items([playlist_uri])`")
+                                  "`current_user_saved_items([playlist_uri])` (it only "
+                                  "checks the current user)")
         return self.playlist_is_following(playlist_id, user_ids)
 
     def playlist_change_details(
@@ -1319,7 +1328,10 @@ class Spotify:
     def playlist_remove_specific_occurrences_of_items(
         self, playlist_id, items, snapshot_id=None
     ):
-        """ Removes all occurrences of the given tracks from the given playlist
+        """ Removes specific occurrences of the given tracks from the given playlist
+
+            Warning: Spotify has been reported to ignore ``positions`` and remove
+            **every** copy of the item (#1098).
 
             Parameters:
                 - playlist_id - the id of the playlist
@@ -1390,10 +1402,10 @@ class Spotify:
         if len(valid_uris) != len(uris):
             skipped = [uri for uri in uris if not self._is_uri(uri)]
             _deprecation.warn(
-                f"`current_user_saved_items()` skips {len(skipped)} item(s) that are not "
-                f"Spotify URIs (first: {skipped[0]!r}), so the answers don't line up with "
-                "your list. spotipy 3.0 raises ValueError: pass URIs such as "
-                "'spotify:artist:<id>'.")
+                f"`current_user_saved_items()` skips {len(skipped)} item(s) it can't check "
+                f"(first: {skipped[0]!r}), so the answers don't line up with your list. "
+                "spotipy 3.0 raises ValueError: pass URIs such as 'spotify:artist:<id>', "
+                "not IDs, URLs or local files.")
         return self._get("me/library/contains", uris=",".join(valid_uris))
 
     def me(self):
@@ -1961,7 +1973,8 @@ class Spotify:
             "audio-features-shape",
             "`audio_features()` returns a list in spotipy 2.x, but Spotify's "
             "`{\"audio_features\": [...]}` dict in spotipy 3.0, like `tracks()` returns "
-            "`{\"tracks\": [...]}`. In 3.0, read `result[\"audio_features\"]`.")
+            "`{\"tracks\": [...]}`. This works with both: `result[\"audio_features\"] "
+            "if isinstance(result, dict) else result`.")
 
         if isinstance(tracks, str):
             trackid = self._get_id("track", tracks)

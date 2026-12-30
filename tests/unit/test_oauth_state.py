@@ -158,19 +158,21 @@ class DefaultStateTest(QuietTestCase):
 class StateNotLoggedTest(QuietTestCase):
     """The live state is a CSRF token: log lines mask it, the paste prompt keeps it."""
 
-    def test_opened_and_navigate_log_lines_mask_the_state(self):
-        for manager in _managers():
-            for opened in (True, False):
-                with self.subTest(type(manager).__name__, browser_opened=opened):
-                    effect = None if opened else webbrowser.Error("no browser")
-                    with mock.patch("spotipy.oauth2.webbrowser.open", side_effect=effect), \
-                            self.assertLogs("spotipy.oauth2", "INFO") as logs:
-                        manager._open_auth_url("live-state-123")
+    def test_the_printed_url_works_and_the_logs_mask_the_state(self):
+        # webbrowser.open() returns False or raises when there is no browser.
+        for effect in ({"return_value": True}, {"return_value": False},
+                       {"side_effect": webbrowser.Error("no browser")}):
+            for manager in _managers():
+                with self.subTest(type(manager).__name__, effect=effect), \
+                        mock.patch("spotipy.oauth2.sys.stderr", io.StringIO()) as stderr, \
+                        mock.patch("spotipy.oauth2.webbrowser.open", **effect), \
+                        self.assertLogs("spotipy.oauth2", "INFO") as logs:
+                    manager._open_auth_url("live-state-123")
+                    self.assertIn("state=live-state-123", stderr.getvalue())
                     text = "\n".join(logs.output)
-                    self.assertIn("Opened" if opened else "Please navigate here", text)
                     self.assertNotIn("live-state-123", text)
-                    self.assertIn("state=<redacted>", text)
-                    self.assertIn("client_id=id", text)  # the rest of the URL stays
+                    self.assertIn("Opened" if effect.get("return_value")
+                                  else "Couldn't open a browser", text)
 
     def test_browser_gets_the_full_url(self):
         for manager in _managers():

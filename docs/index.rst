@@ -151,14 +151,14 @@ class SpotifyClientCredentials that can be used to authenticate requests like so
     auth_manager = SpotifyClientCredentials()
     sp = spotipy.Spotify(auth_manager=auth_manager)
 
-    playlists = sp.user_playlists('spotify')
-    while playlists:
-        for i, playlist in enumerate(playlists['items']):
-            print(f"{i + 1 + playlists['offset']:4d} {playlist['uri']} {playlist['name']}")
-        if playlists['next']:
-            playlists = sp.next(playlists)
+    albums = sp.artist_albums('spotify:artist:2WX2uTcsvV5OnS0inACecP')
+    while albums:
+        for i, album in enumerate(albums['items']):
+            print(f"{i + 1 + albums['offset']:4d} {album['uri']} {album['name']}")
+        if albums['next']:
+            albums = sp.next(albums)
         else:
-            playlists = None
+            albums = None
 
 
 IDs URIs and URLs

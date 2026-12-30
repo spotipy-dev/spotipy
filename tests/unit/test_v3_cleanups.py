@@ -168,16 +168,15 @@ class ReviewFollowUpTest(unittest.TestCase):
         v3 = [w for w in caught if w.category is SpotipyV3Warning]
         self.assertEqual(v3[0].filename, __file__)
 
-    def test_warns_only_once_per_process(self):
-        manager = managers()[1]
-        saved = set(_deprecation._warned_keys)
-        _deprecation._warned_keys.clear()
-        self.addCleanup(_deprecation._warned_keys.update, saved)
+    def test_every_call_site_warns(self):
+        # Not once per process: -W error must find each place that needs a change.
+        manager = managers()[0]
         with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
+            warnings.simplefilter("default")
+            for _ in range(3):
+                manager.get_access_token()
             manager.get_access_token()
-            manager.get_access_token()
-        self.assertEqual(len([w for w in caught if w.category is SpotipyV3Warning]), 1)
+        self.assertEqual(len([w for w in caught if w.category is SpotipyV3Warning]), 2)
 
     def test_positional_as_dict(self):
         oauth, creds = managers()[1], managers()[0]

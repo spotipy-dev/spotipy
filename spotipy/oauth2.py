@@ -186,15 +186,13 @@ _AS_DICT_UNSET = _AsDictUnset()
 def _as_dict_or_warn(as_dict):
     """Resolve ``get_access_token``'s ``as_dict``, warning where 3.0 changes it."""
     if as_dict is _AS_DICT_UNSET:
-        _deprecation.warn_once(
-            "get_access_token-dict",
+        _deprecation.warn(
             "`get_access_token()` returns the token dict in spotipy 2.x but the token "
             "string in spotipy 3.0. Use `get_token_info()` for the dict, or pass "
             "`as_dict=False` for the string.")
         return True
     if as_dict:
-        _deprecation.warn_once(
-            "get_access_token-as_dict-true",
+        _deprecation.warn(
             "`get_access_token(as_dict=True)` is removed in spotipy 3.0; use "
             "`get_token_info()` instead.")
     return as_dict
@@ -268,25 +266,19 @@ class SpotifyAuthBase:
         except NameError:
             return input(prompt)
 
-    def _check_token(self, token_info):
-        """``validate_token()`` without its 3.0 warning, for spotipy's own calls."""
-        method = self.validate_token
-        if getattr(method, "__func__", None) in _ORIGINAL_VALIDATE_TOKEN:
-            return self._validate_token(token_info)
-        return method(token_info)  # 2.x: a subclass override or a mock is still used
-
     def _cached_token_info(self, code, login):
         """The cached token, refreshed if expired, or ``None`` if there is none.
 
-        With ``login=False``, a refresh token Spotify no longer accepts (the user
-        removed the app's access) counts as not logged in. Other errors raise.
+        A refresh token Spotify no longer accepts (the user removed the app's
+        access) counts as no token when there is a ``code`` to exchange or with
+        ``login=False``. Otherwise it raises, as do other errors.
         """
         try:
-            token_info = self._check_token(self.cache_handler.get_cached_token())
+            token_info = self.validate_token(self.cache_handler.get_cached_token())
             if token_info is not None and self.is_token_expired(token_info):
                 token_info = self.refresh_access_token(token_info["refresh_token"])
         except SpotifyOauthError as error:
-            if login or code or error.error != "invalid_grant":
+            if error.error != "invalid_grant" or (login and not code):
                 raise
             return None
         if token_info is not None and code:
@@ -349,7 +341,8 @@ def _check_pasted_state(auth_manager, expected_state, state, source="pasted redi
     if state is None and auth_manager.state is None:
         _deprecation.warn(
             f"The {source} has no `state`; spotipy 3.0 will refuse it. "
-            "Open the login URL spotipy prints or opens, not one built separately.")
+            "Open the login URL spotipy prints or opens, or pass your own `state=` to "
+            "the auth manager.")
         return
     raise SpotifyStateError(expected_state, state)
 
@@ -574,14 +567,10 @@ class SpotifyOAuth(SpotifyAuthBase):
         self.auth_timeout = auth_timeout
 
     def validate_token(self, token_info):
-        """Return ``token_info`` refreshed if expired, or ``None`` if unusable.
+        """Return ``token_info``, refreshed if expired, or ``None`` if unusable.
 
-        Private in spotipy 3.0: use ``get_token_info(login=False)``.
+        For the cached token, ``get_token_info(login=False)`` does it in one call.
         """
-        _deprecation.warn_removed("`validate_token()`", "`get_token_info(login=False)`")
-        return self._validate_token(token_info)
-
-    def _validate_token(self, token_info):
         if token_info is None:
             return None
 
@@ -649,11 +638,7 @@ class SpotifyOAuth(SpotifyAuthBase):
             auth_url = self.get_authorize_url()
         else:
             auth_url = _call_with_state(self.get_authorize_url, state)
-        try:
-            webbrowser.open(auth_url)
-            logger.info(f"Opened {redact_state(auth_url)} in your browser")
-        except webbrowser.Error:
-            logger.error(f"Please navigate here: {redact_state(auth_url)}")
+        _open_in_browser(auth_url)
 
     def _get_auth_response_interactive(self, open_browser=False):
         expected_state = self._login_state()
@@ -837,7 +822,7 @@ class SpotifyOAuth(SpotifyAuthBase):
         _deprecation.warn_removed(
             f"`{type(self).__name__}.get_cached_token()`",
             "`auth_manager.get_token_info(login=False)`")
-        return self._check_token(self.cache_handler.get_cached_token())
+        return self.validate_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
         _deprecation.warn_removed(
@@ -984,11 +969,7 @@ class SpotifyPKCE(SpotifyAuthBase):
     def _open_auth_url(self, state=None):
         # 2.26 passed ``state`` (even None) on; keep that for overrides.
         auth_url = _call_as_2_26_passed_state(self.get_authorize_url, state)
-        try:
-            webbrowser.open(auth_url)
-            logger.info(f"Opened {redact_state(auth_url)} in your browser")
-        except webbrowser.Error:
-            logger.error(f"Please navigate here: {redact_state(auth_url)}")
+        _open_in_browser(auth_url)
 
     def _get_auth_response(self, open_browser=None):
         logger.info('User authentication requires interaction with your '
@@ -1055,14 +1036,10 @@ class SpotifyPKCE(SpotifyAuthBase):
         return self._get_auth_response()
 
     def validate_token(self, token_info):
-        """Return ``token_info`` refreshed if expired, or ``None`` if unusable.
+        """Return ``token_info``, refreshed if expired, or ``None`` if unusable.
 
-        Private in spotipy 3.0: use ``get_token_info(login=False)``.
+        For the cached token, ``get_token_info(login=False)`` does it in one call.
         """
-        _deprecation.warn_removed("`validate_token()`", "`get_token_info(login=False)`")
-        return self._validate_token(token_info)
-
-    def _validate_token(self, token_info):
         if token_info is None:
             return None
 
@@ -1235,7 +1212,7 @@ class SpotifyPKCE(SpotifyAuthBase):
         _deprecation.warn_removed(
             f"`{type(self).__name__}.get_cached_token()`",
             "`auth_manager.get_token_info(login=False)`")
-        return self._check_token(self.cache_handler.get_cached_token())
+        return self.validate_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
         _deprecation.warn_removed(
@@ -1247,7 +1224,6 @@ class SpotifyPKCE(SpotifyAuthBase):
 
 # Saved once, so a later class-level patch of the public method is detected.
 _ORIGINAL_PKCE_HANDSHAKE = SpotifyPKCE.get_pkce_handshake_parameters
-_ORIGINAL_VALIDATE_TOKEN = (SpotifyOAuth.validate_token, SpotifyPKCE.validate_token)
 
 
 class SpotifyImplicitGrant(SpotifyAuthBase):
@@ -1272,11 +1248,11 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
     * get_auth_response()['access_token'] ->
       get_access_token(get_authorization_code())
     * get_auth_response() ->
-      get_access_token(get_authorization_code()); get_cached_token()
+      get_token_info(get_authorization_code())
     * parse_response_token(url)['access_token'] ->
       get_access_token(parse_response_code(url))
     * parse_response_token(url) ->
-      get_access_token(parse_response_code(url)); get_cached_token()
+      get_token_info(parse_response_code(url))
 
     The security concern in the Implicit Grant flow is that the token is
     returned in the URL and can be intercepted through the browser. A
@@ -1368,7 +1344,7 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         * check_cache: Interpreted as boolean
         """
         if check_cache:
-            token_info = self._check_token(self.cache_handler.get_cached_token())
+            token_info = self.validate_token(self.cache_handler.get_cached_token())
             if not (token_info is None or self.is_token_expired(token_info)):
                 return token_info["access_token"]
 
@@ -1429,11 +1405,7 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
     def _open_auth_url(self, state=None):
         # 2.26 passed ``state`` (even None) on; keep that for overrides.
         auth_url = _call_as_2_26_passed_state(self.get_authorize_url, state)
-        try:
-            webbrowser.open(auth_url)
-            logger.info(f"Opened {redact_state(auth_url)} in your browser")
-        except webbrowser.Error:
-            logger.error(f"Please navigate here: {redact_state(auth_url)}")
+        _open_in_browser(auth_url)
 
     def get_auth_response(self, state=None):
         """ Gets a new auth **token** with user interaction """
@@ -1483,7 +1455,7 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         _deprecation.warn_removed(
             f"`{type(self).__name__}.get_cached_token()`",
             "`auth_manager.cache_handler.get_cached_token()`")
-        return self._check_token(self.cache_handler.get_cached_token())
+        return self.validate_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
         _deprecation.warn_removed(
@@ -1545,6 +1517,23 @@ Close Window
 _ADDRESS_IN_USE = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
 
 
+def _open_in_browser(auth_url):
+    """Open the login page, and print its URL in case no browser opens (Docker, SSH).
+
+    The printed URL works. The logged one doesn't: ``state`` is a CSRF token, so
+    it's masked in the logs.
+    """
+    print(f"If your browser doesn't open, go to: {auth_url}", file=sys.stderr)
+    try:
+        opened = webbrowser.open(auth_url)
+    except webbrowser.Error:
+        opened = False
+    if opened:
+        logger.info(f"Opened {redact_state(auth_url)} in your browser")
+    else:
+        logger.warning("Couldn't open a browser. The login URL is printed to stderr.")
+
+
 def _print_redirect_help(redirect_uri):
     # stderr, before the browser opens: Spotify shows "INVALID_CLIENT: Invalid
     # redirect URI" in the browser only, so the user needs the exact URI here.
@@ -1567,7 +1556,9 @@ def _start_login_server(redirect_uri, port):
             f"Port {port} is already in use, so spotipy can't receive the login "
             f"redirect at {redirect_uri}. Pass redirect_uri= with a free port (e.g. "
             f"{suggestion}) and add that exact URI in the "
-            "Spotify dashboard > your app > Settings > Redirect URIs.") from error
+            "Spotify dashboard > your app > Settings > Redirect URIs. In a web app, "
+            "don't log in from the server: send the user to get_authorize_url(), then "
+            "pass the code to get_access_token().") from error
 
 
 def _wait_for_redirect(server, redirect_uri, auth_timeout):

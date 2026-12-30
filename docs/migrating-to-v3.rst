@@ -10,7 +10,8 @@ that changes or is removed in 3.0, and each warning names what to use instead.
 - To find them all, run your code or your test suite with
   ``python -W error::FutureWarning``: every warning becomes an error with a
   traceback. (``-W`` only accepts built-in warning classes; in code or pytest
-  settings you can filter on ``spotipy.SpotipyV3Warning`` itself.)
+  settings you can filter on ``spotipy.SpotipyV3Warning`` itself.) A few warnings
+  are only shown once per run, so repeat until none are left.
 - To stay on 2.x for now, pin ``spotipy<3``. Python 3.8, 3.9 and 3.10 stay on 2.x:
   spotipy 3.0 needs Python 3.11 or newer.
 - When the first ``Spotify`` client is created, spotipy logs a one-time
@@ -28,6 +29,10 @@ What changes in 3.0
    * - 3.0 change
      - 2.27 warns when...
      - Use instead
+   * - The ``spotipy.oauth2`` and ``spotipy.cache_handler`` modules are removed
+     - (no warning: 2.x uses these modules itself)
+     - ``from spotipy import SpotifyOAuth, CacheFileHandler, ...``, which works
+       in 2.x too
    * - ``Spotify(client_credentials_manager=...)`` and
        ``Spotify(oauth_manager=...)`` are removed
      - passed
@@ -40,13 +45,15 @@ What changes in 3.0
      - ``include_groups=``
    * - ``playlist_tracks()`` is removed
      - called
-     - ``playlist_items(playlist_id, additional_types=('track',))``
+     - ``playlist_items(playlist_id, additional_types=('track',))``; its default
+       ``limit`` is 50, not 100
    * - ``user_playlist(user, playlist_id)`` is removed
      - called
      - ``playlist(playlist_id)``
    * - ``user_playlist_tracks()`` is removed
      - called
-     - ``playlist_items(playlist_id, additional_types=('track',))``
+     - ``playlist_items(playlist_id, additional_types=('track',))``; its default
+       ``limit`` is 50, not 100
    * - ``user_playlist_change_details()`` is removed
      - called
      - ``playlist_change_details(playlist_id, ...)``
@@ -55,7 +62,8 @@ What changes in 3.0
      - ``current_user_unfollow_playlist(playlist_id)``
    * - ``user_playlist_add_tracks()`` and ``user_playlist_add_episodes()`` are removed
      - called
-     - ``playlist_add_items(playlist_id, items)``
+     - ``playlist_add_items(playlist_id, items)``; give episodes as URIs or URLs,
+       because a bare ID is taken as a track
    * - ``user_playlist_replace_tracks()`` is removed
      - called
      - ``playlist_replace_items(playlist_id, items)``
@@ -70,19 +78,23 @@ What changes in 3.0
      - ``current_user_follow_playlist(playlist_id)``
    * - ``user_playlist_is_following()`` is removed
      - called
-     - ``current_user_saved_items([playlist_uri])``
+     - ``current_user_saved_items([playlist_uri])``, which only checks the
+       current user
    * - ``user_playlist_create()``, ``user_playlist(user)`` without a playlist ID and
        ``user_playlist_remove_specific_occurrences_of_tracks()`` are removed
        (Spotify removed their endpoints)
      - called
-     - ``current_user_playlist_create()``, ``playlist(playlist_id)``,
-       ``playlist_remove_specific_occurrences_of_items()``
+     - ``current_user_playlist_create()``, ``playlist(playlist_id)``, and
+       ``playlist_remove_all_occurrences_of_items()``, which removes every copy of
+       a track (Spotify ignores positions now); add back the copies to keep with
+       ``playlist_add_items(..., position=...)``
    * - ``SpotifyImplicitGrant`` is removed
      - constructed
      - ``SpotifyPKCE``
    * - ``util.prompt_for_user_token()`` is removed
      - called
-     - ``SpotifyOAuth`` with ``Spotify(auth_manager=...)``
+     - ``Spotify(auth_manager=SpotifyOAuth(username=..., scope=...))``; keep
+       ``username=`` if you passed one, so each user keeps their own cache file
    * - ``get_cached_token()`` and ``_save_token_info()`` on auth managers are removed
      - called
      - ``auth_manager.get_token_info(login=False)`` (from 2.27) /
@@ -114,6 +126,13 @@ What changes in 3.0
      - add a ``state=None`` parameter to the override and forward it (for
        example to ``super()``), otherwise the login fails with
        ``SpotifyStateError``; test mocks of these methods receive ``state`` too
+   * - A login that comes back without a ``state`` is refused
+     - such a login happens
+     - open the login URL spotipy prints or opens, or pass your own ``state=`` to
+       the auth manager
+   * - A browser login is given up after 300 s (``auth_timeout=``)
+     - (no warning)
+     - ``auth_timeout=None`` to wait forever, as in 2.x
    * - ``CacheHandler`` becomes an abstract base class
      - a subclass doesn't implement both ``get_cached_token`` and
        ``save_token_to_cache``
@@ -157,10 +176,6 @@ What changes in 3.0
      - a ``code`` is ignored
      - ``check_cache=False`` to exchange the ``code`` now, or no ``code`` to use
        the cached token
-   * - ``validate_token()`` becomes private
-     - called
-     - ``get_token_info(login=False)`` (from 2.27): the cached token, refreshed
-       if expired, or ``None`` when not logged in, without opening a browser
    * - ``current_user_playing_track()`` is removed (same endpoint as
        ``currently_playing()``)
      - called
@@ -177,7 +192,8 @@ What changes in 3.0
    * - ``audio_features()`` returns Spotify's ``{"audio_features": [...]}``,
        like ``tracks()`` returns ``{"tracks": [...]}``
      - called
-     - ``result["audio_features"]``
+     - ``result["audio_features"]`` in 3.0; for both versions,
+       ``result["audio_features"] if isinstance(result, dict) else result``
 
 Methods that Spotify deprecated (``audio_features``, ``recommendations``,
 ``featured_playlists`` and others) emit a ``DeprecationWarning``: they
