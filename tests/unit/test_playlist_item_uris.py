@@ -31,6 +31,12 @@ class PlaylistItemUrisTest(unittest.TestCase):
         self.sp.playlist_add_items(self.PLAYLIST, self.ITEMS)
         self.assertEqual(self.payload(), self.URIS)
 
+    def test_add_to_queue(self):
+        for item, uri in zip(self.ITEMS, self.URIS):
+            with self.subTest(item=item):
+                self.sp.add_to_queue(item)
+                self.call.assert_called_with("POST", f"me/player/queue?uri={uri}", None, {})
+
     def test_replace_items(self):
         self.sp.playlist_replace_items(self.PLAYLIST, self.ITEMS)
         self.assertEqual(self.payload(), {"uris": self.URIS})

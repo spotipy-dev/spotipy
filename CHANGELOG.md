@@ -11,6 +11,8 @@ Add your changes below.
 ### Added
 
 ### Fixed
+- `add_to_queue()` now accepts Spotify episode URLs as well as episode URIs.
+
 - `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type."
 
 - Accept legacy `spotify:user:<username>:playlist:<id>` URIs when a playlist ID is expected.

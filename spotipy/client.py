@@ -2155,21 +2155,21 @@ class Spotify:
         return self._get("me/player/queue")
 
     def add_to_queue(self, uri, device_id=None):
-        """ Adds a song to the end of a user's queue
+        """ Adds a track or episode to the end of a user's queue
 
             If device A is currently playing music, and you try to add to the queue
             and pass in the id for device B, you will get a
             'Player command failed: Restriction violated' error
             I therefore recommend leaving device_id as None so that the active device is targeted
 
-            :param uri: song uri, id, or url
+            :param uri: track or episode URI or URL, or a track ID
             :param device_id:
                 the id of a Spotify device.
                 If None, then the active device is used.
 
         """
 
-        uri = self._get_uri("track", uri)
+        uri = self._get_playlist_item_uri(uri)
 
         endpoint = f"me/player/queue?uri={uri}"
 
