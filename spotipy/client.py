@@ -2126,7 +2126,7 @@ class Spotify:
         return self._get("me/player/queue")
 
     def add_to_queue(self, uri, device_id=None):
-        """ Adds a song to the end of a user's queue
+        """ Adds a track or episode to the end of a user's queue
 
             If device A is currently playing music, and you try to add to the queue
             and pass in the id for device B, you will get a

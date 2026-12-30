@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 Add your changes below.
 
-2.27 prepares for 3.0; nothing breaks. See the [3.0 migration guide](https://spotipy.readthedocs.io/en/latest/migrating-to-v3.html).
+2.27 prepares for 3.0. Nothing is removed; a few behaviours change, listed under "Behaviour changes". See the [3.0 migration guide](https://spotipy.readthedocs.io/en/latest/migrating-to-v3.html).
 Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
 
 ### Added
@@ -23,7 +23,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state`, masked in spotipy's log lines (`SpotifyImplicitGrant` masks it too). Web apps that call `get_access_token(code=...)` are unaffected.
 - `Spotify(max_retry_after=...)`: on a 429 whose `Retry-After` is longer, raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping. The default, `None`, keeps sleeping as before.
 - `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
-- `search(include_external="audio")`, Spotify's parameter for externally hosted audio (from niko's `feature/refresh-endpoints` branch).
+- `search(include_external="audio")`, Spotify's parameter for externally hosted audio (from Niko's `feature/refresh-endpoints` branch).
 
 ### Changed
 - `SpotipyV3Warning` for the 3.0 clean-ups: `get_access_token()` relying on its dict return (use `get_token_info()`, or `as_dict=False`), `me()` (use `current_user()`), `search_markets()` (use `search(..., market=...)`), reading `SpotifyException.code` (use `http_status`), and `SpotifyPKCE.get_pkce_handshake_parameters()` (not needed).
@@ -56,13 +56,12 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - If you subclass `SpotifyOAuth`/`SpotifyPKCE`/`SpotifyImplicitGrant` and override `get_authorize_url` or `_open_auth_url` with a `state` parameter, forward it (for example to `super()`): the logins spotipy runs itself now pass a generated `state` and check it on the callback, so an override that drops it makes the login fail with `SpotifyStateError`. Test mocks of these methods now receive the `state` argument too.
 
 ### Fixed
-- Docs import from `spotipy` directly (`from spotipy import SpotifyOAuth`). This works in 2.x and 3.0; the `spotipy.oauth2` and `spotipy.cache_handler` modules are removed in 3.0.
+- Docs import from `spotipy` directly (`from spotipy import SpotifyOAuth`), the short form that works in 2.x and 3.0.
 - `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.
 - `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type." (#1258)
 - Legacy `spotify:user:<username>:playlist:<id>` URIs are accepted where a playlist ID is expected (#1256), also when the username contains `.`, `-` or `_`. Methods that send URIs send them as `spotify:playlist:<id>`.
 - `add_to_queue()` accepts episode URLs (a bare ID is still taken as a track).
 - `current_user_following_users()`, `user_follow_users()` and `user_unfollow_users()` accept `spotify:user:` URIs, as documented, and usernames with `.`, `-` or `_` (older accounts) in every form.
-- A test runs every documented ID form (ID, URI, URL with `intl-` and `?si=`) through every method that takes IDs.
 
 ## [2.26.1] - 2026-12-28
 

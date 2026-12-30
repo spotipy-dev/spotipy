@@ -152,10 +152,6 @@ What changes in 3.0
    * - ``SpotifyPKCE.get_pkce_handshake_parameters()`` becomes private
      - called
      - nothing: spotipy builds the PKCE parameters itself
-   * - The ``spotipy.oauth2`` and ``spotipy.cache_handler`` modules are removed
-     - (no warning: in 2.x they are the real modules)
-     - ``from spotipy import SpotifyOAuth, CacheFileHandler, ...``, which works
-       in 2.x too
 
 Methods that Spotify deprecated (``audio_features``, ``recommendations``,
 ``featured_playlists`` and others) emit a ``DeprecationWarning`` instead: they
