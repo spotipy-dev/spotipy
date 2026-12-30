@@ -1,9 +1,8 @@
 Migrating to spotipy 3.0
 ========================
 
-spotipy 3.0 is coming. Version 2.27 changes nothing that already works: it
-warns about everything that changes or is removed in 3.0, and each warning
-names what to use instead.
+spotipy 3.0 is coming. Version 2.27 removes nothing: it warns about everything
+that changes or is removed in 3.0, and each warning names what to use instead.
 
 - The warnings are ``spotipy.SpotipyV3Warning``, a ``FutureWarning``, so Python
   shows them by default. Each one points at the line of your code that
@@ -152,6 +151,31 @@ What changes in 3.0
    * - ``SpotifyPKCE.get_pkce_handshake_parameters()`` becomes private
      - called
      - nothing: spotipy builds the PKCE parameters itself
+   * - ``check_cache=`` is removed from ``get_access_token()`` and
+       ``get_token_info()``
+     - ``check_cache=False`` is passed
+     - remove the cached token first to get a new one
+   * - ``validate_token()`` becomes private
+     - called
+     - ``get_token_info(login=False)`` (from 2.27): the cached token, refreshed
+       if expired, or ``None`` when not logged in, without opening a browser
+   * - ``current_user_playing_track()`` is removed (same endpoint as
+       ``currently_playing()``)
+     - called
+     - ``currently_playing()``
+   * - ``current_user_saved_items()`` raises ``ValueError`` for an item that is
+       not a URI (2.x skips it, so the answers don't line up)
+     - an item is skipped
+     - Spotify URIs, such as ``spotify:artist:<id>``
+   * - ``playlist_change_details()`` raises ``TypeError`` for a value of the
+       wrong type (2.x ignores it)
+     - a value is ignored
+     - a ``str`` for ``name``/``description``, a ``bool`` for
+       ``public``/``collaborative``
+   * - ``audio_features()`` returns Spotify's ``{"audio_features": [...]}``,
+       like ``tracks()`` returns ``{"tracks": [...]}``
+     - called
+     - ``result["audio_features"]``
 
 Methods that Spotify deprecated (``audio_features``, ``recommendations``,
 ``featured_playlists`` and others) emit a ``DeprecationWarning`` instead: they

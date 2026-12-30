@@ -37,6 +37,13 @@ def _country_to_market(method, country, market):
     return country
 
 
+def _comma_list(value):
+    """A list of values as Spotify's comma-separated string; a string is sent as is."""
+    if value is None or isinstance(value, str):
+        return value
+    return ",".join(value)
+
+
 class Spotify:
     """
         Example usage::
@@ -716,7 +723,7 @@ class Spotify:
             f"playlists/{plid}",
             fields=fields,
             market=market,
-            additional_types=",".join(additional_types),
+            additional_types=_comma_list(additional_types),
         )
 
     def playlist_tracks(
@@ -776,7 +783,7 @@ class Spotify:
             offset=offset,
             fields=fields,
             market=market,
-            additional_types=",".join(additional_types)
+            additional_types=_comma_list(additional_types)
         )
 
     def playlist_cover_image(self, playlist_id):
@@ -1194,6 +1201,13 @@ class Spotify:
                 - description - optional description of the playlist
         """
 
+        for param, value, kind in (("name", name, str), ("public", public, bool),
+                                   ("collaborative", collaborative, bool),
+                                   ("description", description, str)):
+            if value is not None and not isinstance(value, kind):
+                _deprecation.warn(
+                    f"`playlist_change_details({param}=...)` ignores a {type(value).__name__}; "
+                    f"it takes a {kind.__name__}. spotipy 3.0 raises TypeError.")
         data = {}
         if isinstance(name, str):
             data["name"] = name
@@ -1371,6 +1385,13 @@ class Spotify:
 
         """
         valid_uris = [uri for uri in uris if self._is_uri(uri)]
+        if len(valid_uris) != len(uris):
+            skipped = [uri for uri in uris if not self._is_uri(uri)]
+            _deprecation.warn(
+                f"`current_user_saved_items()` skips {len(skipped)} item(s) that are not "
+                f"Spotify URIs (first: {skipped[0]!r}), so the answers don't line up with "
+                "your list. spotipy 3.0 raises ValueError: pass URIs such as "
+                "'spotify:artist:<id>'.")
         return self._get("me/library/contains", uris=",".join(valid_uris))
 
     def me(self):
@@ -1391,16 +1412,20 @@ class Spotify:
     def current_user_playing_track(self, market=None, additional_types=("track",)):
         """ Get information about the current users currently playing track.
 
+            Same endpoint as ``currently_playing()``, which replaces it in
+            spotipy 3.0.
+
             Parameters:
                 - market - An ISO 3166-1 alpha-2 country code or the
                            string from_token.
                 - additional_types - list of item types to return.
                                      valid types are: track and episode
         """
+        _deprecation.warn_removed("`current_user_playing_track()`", "`currently_playing()`")
         return self._get(
             "me/player/currently-playing",
             market=market,
-            additional_types=",".join(additional_types)
+            additional_types=_comma_list(additional_types)
         )
 
     def current_user_saved_albums(self, limit=20, offset=0, market=None):
@@ -1930,6 +1955,11 @@ class Spotify:
                 - tracks - a list of track URIs, URLs or IDs, maximum: 100 ids
         """
         _deprecation.warn_spotify_deprecated("audio_features(...)")
+        _deprecation.warn_once(
+            "audio-features-shape",
+            "`audio_features()` returns a list in spotipy 2.x, but Spotify's "
+            "`{\"audio_features\": [...]}` dict in spotipy 3.0, like `tracks()` returns "
+            "`{\"tracks\": [...]}`. In 3.0, read `result[\"audio_features\"]`.")
 
         if isinstance(tracks, str):
             trackid = self._get_id("track", tracks)
@@ -1956,7 +1986,8 @@ class Spotify:
                 - market - an ISO 3166-1 alpha-2 country code.
                 - additional_types - `episode` to get podcast track information
         """
-        return self._get("me/player", market=market, additional_types=additional_types)
+        return self._get("me/player", market=market,
+                         additional_types=_comma_list(additional_types))
 
     def currently_playing(self, market=None, additional_types=None):
         """ Get user's currently playing track.
@@ -1966,7 +1997,7 @@ class Spotify:
                 - additional_types - `episode` to get podcast track information
         """
         return self._get("me/player/currently-playing", market=market,
-                         additional_types=additional_types)
+                         additional_types=_comma_list(additional_types))
 
     def transfer_playback(self, device_id, force_play=True):
         """ Transfer playback to another device.

@@ -45,8 +45,8 @@ class ClientCredentialsFileCacheTest(unittest.TestCase):
             for _ in range(2):
                 creds = SpotifyClientCredentials("id", "secret",
                                                  requests_session=_token_session())
-                creds.get_access_token(as_dict=False, check_cache=False)
-                creds.get_access_token(as_dict=False, check_cache=False)
+                creds.get_access_token(as_dict=False)
+                creds.get_access_token(as_dict=False)
         caught = v3_warnings(two_managers_two_tokens)
         self.assertEqual(len(caught), 1)
         self.assertIn("cache_handler=CacheFileHandler(...)", str(caught[0].message))
@@ -59,7 +59,7 @@ class ClientCredentialsFileCacheTest(unittest.TestCase):
             creds = SpotifyClientCredentials("id", "secret", requests_session=_token_session(),
                                              cache_handler=handler)
             self.assertEqual(
-                v3_warnings(creds.get_access_token, as_dict=False, check_cache=False), [])
+                v3_warnings(creds.get_access_token, as_dict=False), [])
 
     def test_through_spotify_points_at_the_api_call(self):
         sp = Spotify(auth_manager=SpotifyClientCredentials(

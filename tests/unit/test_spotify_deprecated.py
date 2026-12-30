@@ -48,6 +48,8 @@ class SpotifyDeprecatedTest(unittest.TestCase):
                 with warnings.catch_warnings(record=True) as caught:
                     warnings.simplefilter("always")
                     getattr(self.sp, name)(*args)
+                # audio_features also warns about its 3.0 return shape (D75).
+                caught = [w for w in caught if w.category is DeprecationWarning]
                 self.assertEqual(len(caught), 1, [str(w.message) for w in caught])
                 w = caught[0]
                 self.assertIs(w.category, DeprecationWarning)

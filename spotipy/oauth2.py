@@ -268,6 +268,21 @@ class SpotifyAuthBase:
         except NameError:
             return input(prompt)
 
+    def _check_token(self, token_info):
+        """``validate_token()`` without its 3.0 warning, for spotipy's own calls."""
+        method = self.validate_token
+        if getattr(method, "__func__", None) in _ORIGINAL_VALIDATE_TOKEN:
+            return self._validate_token(token_info)
+        return method(token_info)  # 2.x: a subclass override or a mock is still used
+
+    @staticmethod
+    def _warn_check_cache(check_cache):
+        if not check_cache:
+            _deprecation.warn(
+                "`check_cache=False` is removed in spotipy 3.0. To get a new token, "
+                "remove the cached one first (with the default cache, delete the "
+                "cache file).")
+
     @staticmethod
     def is_token_expired(token_info):
         now = int(time.time())
@@ -392,14 +407,18 @@ class SpotifyClientCredentials(SpotifyAuthBase):
                 string; use ``get_token_info()`` for the dictionary.
         """
         as_dict = _as_dict_or_warn(as_dict)
+        self._warn_check_cache(check_cache)
         token_info = self._token_info(check_cache=check_cache)
         return token_info if as_dict else token_info["access_token"]
 
-    def get_token_info(self, check_cache=True):
+    def get_token_info(self, check_cache=True, login=True):
         """Return the token info dictionary (``access_token``, ``expires_at``, ...).
 
         Replaces ``get_access_token(as_dict=True)``, which is removed in spotipy 3.0.
+        ``login`` is accepted for the same signature as the user-login managers;
+        client credentials need no login, so it changes nothing here.
         """
+        self._warn_check_cache(check_cache)
         return self._token_info(check_cache=check_cache)
 
     def _token_info(self, check_cache=True):
@@ -543,6 +562,14 @@ class SpotifyOAuth(SpotifyAuthBase):
         self.auth_timeout = auth_timeout
 
     def validate_token(self, token_info):
+        """Return ``token_info`` refreshed if expired, or ``None`` if unusable.
+
+        Private in spotipy 3.0: use ``get_token_info(login=False)``.
+        """
+        _deprecation.warn_removed("`validate_token()`", "`get_token_info(login=False)`")
+        return self._validate_token(token_info)
+
+    def _validate_token(self, token_info):
         if token_info is None:
             return None
 
@@ -694,28 +721,36 @@ class SpotifyOAuth(SpotifyAuthBase):
                             the string; use ``get_token_info()`` for the dictionary.
         """
         as_dict = _as_dict_or_warn(as_dict)
+        self._warn_check_cache(check_cache)
         token_info = self._token_info(code=code, check_cache=check_cache)
         if token_info is None:
             return None
         return token_info if as_dict else token_info["access_token"]
 
-    def get_token_info(self, code=None, check_cache=True):
+    def get_token_info(self, code=None, check_cache=True, login=True):
         """Return the token info dictionary (``access_token``, ``refresh_token``, ...).
 
         Replaces ``get_access_token(as_dict=True)``, which is removed in spotipy 3.0.
+        With ``login=False`` no login is started: a cached token is returned
+        (refreshed if expired), or ``None`` when there is none. Use it to check
+        whether the user is logged in.
         """
-        return self._token_info(code=code, check_cache=check_cache)
+        self._warn_check_cache(check_cache)
+        return self._token_info(code=code, check_cache=check_cache, login=login)
 
-    def _token_info(self, code=None, check_cache=True):
+    def _token_info(self, code=None, check_cache=True, login=True):
         """Return the token info dict for ``code``, or from the cache."""
         if check_cache:
-            token_info = self.validate_token(self.cache_handler.get_cached_token())
+            token_info = self._check_token(self.cache_handler.get_cached_token())
             if token_info is not None:
                 if self.is_token_expired(token_info):
                     token_info = self.refresh_access_token(
                         token_info["refresh_token"]
                     )
                 return token_info
+
+        if code is None and not login:
+            return None
 
         payload = {
             "redirect_uri": self.redirect_uri,
@@ -796,7 +831,7 @@ class SpotifyOAuth(SpotifyAuthBase):
         _deprecation.warn_removed(
             f"`{type(self).__name__}.get_cached_token()`",
             "`auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())`")
-        return self.validate_token(self.cache_handler.get_cached_token())
+        return self._check_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
         _deprecation.warn_removed(
@@ -1014,6 +1049,14 @@ class SpotifyPKCE(SpotifyAuthBase):
         return self._get_auth_response()
 
     def validate_token(self, token_info):
+        """Return ``token_info`` refreshed if expired, or ``None`` if unusable.
+
+        Private in spotipy 3.0: use ``get_token_info(login=False)``.
+        """
+        _deprecation.warn_removed("`validate_token()`", "`get_token_info(login=False)`")
+        return self._validate_token(token_info)
+
+    def _validate_token(self, token_info):
         if token_info is None:
             return None
 
@@ -1065,14 +1108,20 @@ class SpotifyPKCE(SpotifyAuthBase):
                 - check_cache - if true, checks for a locally stored token
                                 before requesting a new token
         """
+        self._warn_check_cache(check_cache)
         token_info = self._token_info(code=code, check_cache=check_cache)
         return None if token_info is None else token_info["access_token"]
 
-    def get_token_info(self, code=None, check_cache=True):
-        """Return the token info dictionary (``access_token``, ``refresh_token``, ...)."""
-        return self._token_info(code=code, check_cache=check_cache)
+    def get_token_info(self, code=None, check_cache=True, login=True):
+        """Return the token info dictionary (``access_token``, ``refresh_token``, ...).
 
-    def _token_info(self, code=None, check_cache=True):
+        With ``login=False`` no login is started: a cached token is returned
+        (refreshed if expired), or ``None`` when there is none.
+        """
+        self._warn_check_cache(check_cache)
+        return self._token_info(code=code, check_cache=check_cache, login=login)
+
+    def _token_info(self, code=None, check_cache=True, login=True):
         """ Gets the access token for the app
 
             If the code is not given and no cached token is used, an
@@ -1086,13 +1135,16 @@ class SpotifyPKCE(SpotifyAuthBase):
         """
 
         if check_cache:
-            token_info = self.validate_token(self.cache_handler.get_cached_token())
+            token_info = self._check_token(self.cache_handler.get_cached_token())
             if token_info is not None:
                 if self.is_token_expired(token_info):
                     token_info = self.refresh_access_token(
                         token_info["refresh_token"]
                     )
                 return token_info
+
+        if code is None and not login:
+            return None
 
         if self.code_verifier is None or self.code_challenge is None:
             self._handshake()
@@ -1182,7 +1234,7 @@ class SpotifyPKCE(SpotifyAuthBase):
         _deprecation.warn_removed(
             f"`{type(self).__name__}.get_cached_token()`",
             "`auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())`")
-        return self.validate_token(self.cache_handler.get_cached_token())
+        return self._check_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
         _deprecation.warn_removed(
@@ -1194,6 +1246,7 @@ class SpotifyPKCE(SpotifyAuthBase):
 
 # Saved once, so a later class-level patch of the public method is detected.
 _ORIGINAL_PKCE_HANDSHAKE = SpotifyPKCE.get_pkce_handshake_parameters
+_ORIGINAL_VALIDATE_TOKEN = (SpotifyOAuth.validate_token, SpotifyPKCE.validate_token)
 
 
 class SpotifyImplicitGrant(SpotifyAuthBase):
@@ -1314,7 +1367,7 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         * check_cache: Interpreted as boolean
         """
         if check_cache:
-            token_info = self.validate_token(self.cache_handler.get_cached_token())
+            token_info = self._check_token(self.cache_handler.get_cached_token())
             if not (token_info is None or self.is_token_expired(token_info)):
                 return token_info["access_token"]
 
@@ -1429,7 +1482,7 @@ class SpotifyImplicitGrant(SpotifyAuthBase):
         _deprecation.warn_removed(
             f"`{type(self).__name__}.get_cached_token()`",
             "`auth_manager.validate_token(auth_manager.cache_handler.get_cached_token())`")
-        return self.validate_token(self.cache_handler.get_cached_token())
+        return self._check_token(self.cache_handler.get_cached_token())
 
     def _save_token_info(self, token_info):
         _deprecation.warn_removed(

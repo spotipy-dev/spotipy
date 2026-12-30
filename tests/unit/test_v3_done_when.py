@@ -61,7 +61,7 @@ def _incomplete_cache_handler():
 
 def _cc_default_file_cache():
     creds = SpotifyClientCredentials("id", "secret", requests_session=_token_session())
-    creds.get_access_token(as_dict=False, check_cache=False)
+    creds.get_access_token(as_dict=False)
 
 
 def _post_5xx_retry():
@@ -127,6 +127,16 @@ def rows(sp):
         "CacheHandler subclass missing a method": _incomplete_cache_handler,
         "RedisCacheHandler without key=": lambda: RedisCacheHandler(mock.Mock()),
         "MemcacheCacheHandler without key=": lambda: MemcacheCacheHandler(mock.Mock()),
+        "check_cache=False": lambda: SpotifyOAuth(
+            "i", "s", LOOPBACK, cache_handler=_mem()).get_token_info(
+                check_cache=False, login=False),
+        "validate_token()": lambda: SpotifyOAuth(
+            "i", "s", LOOPBACK, cache_handler=_mem()).validate_token(None),
+        "current_user_playing_track()": lambda: sp.current_user_playing_track(),
+        "current_user_saved_items() non-URI": lambda: sp.current_user_saved_items([A]),
+        "playlist_change_details() wrong type": lambda: sp.playlist_change_details(
+            P, public="yes"),
+        "audio_features() shape": lambda: sp.audio_features([T]),
     }
 
 
@@ -171,6 +181,12 @@ PHRASES = {
     "CacheHandler subclass missing a method": ("abstract base class", "save_token_to_cache"),
     "RedisCacheHandler without key=": ("key=",),
     "MemcacheCacheHandler without key=": ("key=",),
+    "check_cache=False": ("cache file",),
+    "validate_token()": ("get_token_info(login=False)",),
+    "current_user_playing_track()": ("currently_playing()",),
+    "current_user_saved_items() non-URI": ("ValueError", "spotify:artist:"),
+    "playlist_change_details() wrong type": ("TypeError", "bool"),
+    "audio_features() shape": ('result["audio_features"]',),
 }
 
 
@@ -191,7 +207,7 @@ class DoneWhenTest(unittest.TestCase):
 
     def test_every_row_raises_spotipy_v3_warning(self):
         table = rows(self.sp)
-        self.assertEqual(len(table), 37)
+        self.assertEqual(len(table), 43)
         for name, trigger in table.items():
             with self.subTest(name):
                 _deprecation._warned_keys.clear()
@@ -232,7 +248,7 @@ class DoneWhenTest(unittest.TestCase):
             manager = SpotifyOAuth("i", "s", LOOPBACK, cache_handler=_mem())
             manager.get_token_info()
             manager.get_access_token(as_dict=False)
-            manager.validate_token(manager.cache_handler.get_cached_token())
+            manager.get_token_info(login=False)
 
     def test_every_warning_goes_through_the_helper(self):
         # A raw warnings.warn() has no user-facing stacklevel: route it via
