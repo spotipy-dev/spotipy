@@ -14,6 +14,7 @@ Add your changes below.
 - `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type."
 
 - Accept legacy `spotify:user:<username>:playlist:<id>` URIs when a playlist ID is expected.
+- `SpotifyOAuth` stores the scopes that Spotify reports for a token, as `SpotifyPKCE` does, instead of the scopes that the current app asked for. Before, when an app that needs fewer scopes refreshed a shared cached token, the other apps had to log in again.
 
 ### Removed
 
