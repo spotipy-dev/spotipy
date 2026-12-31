@@ -809,7 +809,8 @@ class SpotifyOAuth(SpotifyAuthBase):
         response.
         """
         token_info["expires_at"] = int(time.time()) + token_info["expires_in"]
-        token_info["scope"] = self.scope
+        # Spotify reports the granted scopes, which can be more than were requested here
+        token_info.setdefault("scope", self.scope)
         return token_info
 
     def get_cached_token(self):

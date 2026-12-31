@@ -67,6 +67,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - Legacy `spotify:user:<username>:playlist:<id>` URIs are accepted where a playlist ID is expected (#1256), also when the username contains `.`, `-` or `_`. Methods that send URIs send them as `spotify:playlist:<id>`.
 - `add_to_queue()` accepts episode URLs (a bare ID is still taken as a track).
 - `current_user_following_users()`, `user_follow_users()` and `user_unfollow_users()` accept `spotify:user:` URIs, as documented, and usernames with `.`, `-` or `_` (older accounts) in every form.
+- `SpotifyOAuth` stores the scopes that Spotify reports for a token, as `SpotifyPKCE` does, instead of the scopes that the current app asked for. Before, when an app that needs fewer scopes refreshed a shared cached token, the other apps had to log in again (#1260).
 
 ## [2.26.1] - 2026-12-28
 

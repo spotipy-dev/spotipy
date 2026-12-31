@@ -117,6 +117,26 @@ class OAuthCacheTest(_TmpCache, unittest.TestCase):
         self.assertIsNone(cached_tok)
         self.assertEqual(refresh_access_token.call_count, 0)
 
+    def _refresh(self, scope, response_scope):
+        response = dict(access_token="NEW", token_type="Bearer", expires_in=3600)
+        response.update(response_scope)
+        spot = _make_oauth(scope, cache_handler=MemoryCacheHandler())
+        spot._session = mock.Mock()
+        spot._session.post.return_value.json.return_value = response
+        return spot.refresh_access_token("REFRESH")
+
+    def test_refresh_keeps_granted_scopes(self):
+        """A refresh by an app that needs fewer scopes must not hide the others."""
+        granted = "playlist-modify-private user-library-read"
+        token = self._refresh("user-library-read", {"scope": granted})
+
+        other_app = _make_oauth("playlist-modify-private", cache_handler=MemoryCacheHandler())
+        self.assertEqual(other_app.validate_token(token), token)
+
+    def test_refresh_without_reported_scope(self):
+        token = self._refresh("user-library-read", {})
+        self.assertEqual(token["scope"], "user-library-read")
+
     def test_saves_to_cache_path(self):
         """Test that the token is saved to the cache path."""
         tok = _make_fake_token(1, 1, "playlist-modify-private")
