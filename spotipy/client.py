@@ -14,51 +14,27 @@ import requests
 
 from spotipy._redact import redact
 from spotipy.exceptions import SpotifyException
-from spotipy.types import (
-    AlbumObject,
-    ArtistObject,
-    AudioAnalysisObject,
-    AudiobookObject,
-    CategoryObject,
-    CurrentlyPlayingContextObject,
-    CurrentlyPlayingItemObject,
-    CursorPagedArtists,
-    CursorPagingPlayHistoryObject,
-    EpisodeObject,
-    ManyAlbums,
-    ManyArtists,
-    ManyAudiobooks,
-    ManyDevices,
-    ManyEpisodes,
-    ManyGenres,
-    ManySimplifiedShows,
-    ManyTracks,
-    Markets,
-    PagedAlbums,
-    PagedCategories,
-    PagingArtistDiscographyAlbumObject,
-    PagingArtistObject,
-    PagingFeaturedPlaylistObject,
-    PagingPlaylistObject,
-    PagingPlaylistTrackObject,
-    PagingSavedAlbumObject,
-    PagingSavedEpisodeObject,
-    PagingSavedShowObject,
-    PagingSavedTrackObject,
-    PagingSimplifiedChapterObject,
-    PagingSimplifiedEpisodeObject,
-    PagingSimplifiedTrackObject,
-    PagingTrackObject,
-    PlaylistObject,
-    PlaylistSnapshotId,
-    PrivateUserObject,
-    PublicUserObject,
-    QueueObject,
-    RecommendationsObject,
-    SearchItems,
-    ShowObject,
-    TrackObject,
-)
+from spotipy.types import (AlbumObject, ArtistObject, AudioAnalysisObject,
+                           AudiobookObject, CategoryObject,
+                           CurrentlyPlayingContextObject,
+                           CurrentlyPlayingItemObject, CursorPagedArtists,
+                           CursorPagingPlayHistoryObject, EpisodeObject,
+                           ManyAlbums, ManyArtists, ManyAudiobooks,
+                           ManyDevices, ManyEpisodes, ManyGenres,
+                           ManySimplifiedShows, ManyTracks, Markets,
+                           PagedAlbums, PagedCategories,
+                           PagingArtistDiscographyAlbumObject,
+                           PagingArtistObject, PagingFeaturedPlaylistObject,
+                           PagingPlaylistObject, PagingPlaylistTrackObject,
+                           PagingSavedAlbumObject, PagingSavedEpisodeObject,
+                           PagingSavedShowObject, PagingSavedTrackObject,
+                           PagingSimplifiedChapterObject,
+                           PagingSimplifiedEpisodeObject,
+                           PagingSimplifiedTrackObject, PagingTrackObject,
+                           PlaylistObject, PlaylistSnapshotId,
+                           PrivateUserObject, PublicUserObject, QueueObject,
+                           RecommendationsObject, SearchItems, ShowObject,
+                           TrackObject)
 from spotipy.util import REQUESTS_SESSION, Retry
 
 logger = logging.getLogger(__name__)
@@ -1056,7 +1032,9 @@ class Spotify:
         episodes = [self._get_uri("episode", tid) for tid in episodes]
         return self.playlist_add_items(playlist_id, episodes, position)
 
-    def user_playlist_replace_tracks(self, user, playlist_id, tracks) -> Optional[PlaylistSnapshotId]:
+    def user_playlist_replace_tracks(
+        self, user, playlist_id, tracks
+    ) -> Optional[PlaylistSnapshotId]:
         """ This function is no longer in use, please use the recommended function in the warning!
 
             Replace all tracks in a playlist for a user
@@ -1453,7 +1431,9 @@ class Spotify:
             additional_types=",".join(additional_types)
         )
 
-    def current_user_saved_albums(self, limit=20, offset=0, market=None) -> Optional[PagingSavedAlbumObject]:
+    def current_user_saved_albums(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedAlbumObject]:
         """ Gets a list of the albums saved in the current authorized user's
             "Your Music" library
 
@@ -1495,7 +1475,9 @@ class Spotify:
         alist = [self._get_uri("album", a) for a in albums]
         return self._get("me/library/contains", uris=",".join(alist))
 
-    def current_user_saved_tracks(self, limit=20, offset=0, market=None) -> Optional[PagingSavedTrackObject]:
+    def current_user_saved_tracks(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedTrackObject]:
         """ Gets a list of the tracks saved in the current authorized user's
             "Your Music" library
 
@@ -1593,7 +1575,9 @@ class Spotify:
             elist = [self._get_id("episode", e) for e in episodes]
         return self._get("me/episodes/contains?ids=" + ",".join(elist))
 
-    def current_user_saved_shows(self, limit=20, offset=0, market=None) -> Optional[PagingSavedShowObject]:
+    def current_user_saved_shows(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedShowObject]:
         """ Gets a list of the shows saved in the current authorized user's
             "Your Music" library
 
@@ -1845,7 +1829,9 @@ class Spotify:
             locale=locale,
         )
 
-    def categories(self, country=None, locale=None, limit=20, offset=0) -> Optional[PagedCategories]:
+    def categories(
+        self, country=None, locale=None, limit=20, offset=0
+    ) -> Optional[PagedCategories]:
         """ Get a list of categories
 
             Parameters:

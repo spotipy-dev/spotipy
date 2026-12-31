@@ -10,6 +10,8 @@ Add your changes below.
 
 ### Added
 
+- Add `TypedDict` models for Spotify Web API JSON responses and annotate the corresponding client methods.
+
 ### Fixed
 - `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type."
 
