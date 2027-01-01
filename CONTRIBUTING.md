@@ -91,6 +91,6 @@ Don't forget to add a short description of your change in the [CHANGELOG](CHANGE
 
 - Commit changes
 - Push tag to trigger PyPI build & release workflow
-- Create github release <https://github.com/plamere/spotipy/releases> with the changelog content
+- Create github release <https://github.com/spotipy-dev/spotipy/releases> with the changelog content
    for the version and a short name that describes the main addition
 - Verify doc uses latest <https://readthedocs.org/projects/spotipy/>

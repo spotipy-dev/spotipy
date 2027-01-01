@@ -122,10 +122,10 @@ The redirect URI can be any valid URI (it does not need to be accessible)
 such as ``http://example.com`` or ``http://127.0.0.1:9090``.
 
     .. note:: If you choose an `http`-scheme URL, and it's for
-     `127.0.0.1`, **AND** it specifies a port, then spotipy will instantiate
-      a server on the indicated response to receive the access token from the
-      response at the end of the oauth flow [see the code]
-      (https://github.com/spotipy-dev/spotipy/blob/master/spotipy/oauth2.py#L1281-L1287).
+       `127.0.0.1`, **AND** it specifies a port, then spotipy will instantiate
+       a server on the indicated response to receive the access token from the
+       response at the end of the oauth flow (`see the code
+       <https://github.com/spotipy-dev/spotipy/blob/master/spotipy/oauth2.py>`_).
 
 
 Client Credentials Flow

@@ -100,7 +100,7 @@ You can ask questions about Spotipy on
 Don’t forget to add the *Spotipy* tag, and any other relevant tags as well, before posting.
 
 If you have suggestions, bugs or other issues specific to this library,
-file them [here](https://github.com/plamere/spotipy/issues).
+file them [here](https://github.com/spotipy-dev/spotipy/issues).
 Or just send a pull request.
 
 ## Contributing
