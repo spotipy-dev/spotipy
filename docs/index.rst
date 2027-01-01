@@ -23,7 +23,7 @@ Install or upgrade *Spotipy* with::
 
     pip install spotipy --upgrade
 
-You can also obtain the source code from the `Spotipy GitHub repository <https://github.com/plamere/spotipy>`_.
+You can also obtain the source code from the `Spotipy GitHub repository <https://github.com/spotipy-dev/spotipy>`_.
 
 spotipy 3.0 is coming. Version 2.27 warns about everything that changes; pin
 ``spotipy<3`` to stay on 2.x.
@@ -124,7 +124,8 @@ such as ``http://example.com`` or ``http://127.0.0.1:9090``.
     .. note:: If you choose an `http`-scheme URL, and it's for
      `127.0.0.1`, **AND** it specifies a port, then spotipy will instantiate
       a server on the indicated response to receive the access token from the
-      response at the end of the oauth flow [see the code](https://github.com/plamere/spotipy/blob/master/spotipy/oauth2.py#L483-L490).
+      response at the end of the oauth flow [see the code]
+      (https://github.com/spotipy-dev/spotipy/blob/master/spotipy/oauth2.py#L1281-L1287).
 
 
 Client Credentials Flow
@@ -187,7 +188,7 @@ Tokens are refreshed automatically and stored by default in the project main fol
 As this might not suit everyone's needs, spotipy provides a way to create customized
 cache handlers.
 
-https://github.com/plamere/spotipy/blob/master/spotipy/cache_handler.py
+https://github.com/spotipy-dev/spotipy/blob/master/spotipy/cache_handler.py
 
 The custom cache handler would need to be a class that inherits from the base
 cache handler ``CacheHandler``. The default cache handler ``CacheFileHandler`` is a good example.
@@ -304,7 +305,7 @@ You can ask questions about Spotipy on Stack Overflow.   Don’t forget to add t
     http://stackoverflow.com/questions/ask
 
 If you think you've found a bug, let us know at
-`Spotipy Issues <https://github.com/plamere/spotipy/issues>`_
+`Spotipy Issues <https://github.com/spotipy-dev/spotipy/issues>`_
 
 
 Contribute
@@ -334,7 +335,7 @@ To verify the code style:::
     pip install flake8
     flake8 .
 
-To make sure if the import lists are stored correctly:::
+To make sure if the import lists are sorted correctly:::
     pip install isort
     isort . -c -v
 
@@ -354,18 +355,18 @@ To make sure if the import lists are stored correctly:::
     python3 setup.py sdist bdist_wheel
     twine check dist/*
     twine upload --repository-url https://upload.pypi.org/legacy/ --skip-existing dist/*.(whl|gz|zip)~dist/*linux*.whl
-- Create github release https://github.com/plamere/spotipy/releases with the changelog content for the version and a short name that describes the main addition
+- Create github release https://github.com/spotipy-dev/spotipy/releases with the changelog content for the version and a short name that describes the main addition
 - Build the documentation again to ensure it's on the latest version
 
 **Changelog**
 
-Don't forget to add a short description of your change in the `CHANGELOG <https://github.com/plamere/spotipy/blob/master/CHANGELOG.md>`_!
+Don't forget to add a short description of your change in the `CHANGELOG <https://github.com/spotipy-dev/spotipy/blob/master/CHANGELOG.md>`_!
 
 
 
 License
 =======
-(Taken from https://github.com/plamere/spotipy/blob/master/LICENSE.md)::
+(Taken from https://github.com/spotipy-dev/spotipy/blob/master/LICENSE.md)::
 
     MIT License
     Copyright (c) 2021 Paul Lamere
