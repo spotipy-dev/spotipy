@@ -125,7 +125,7 @@ such as ``http://example.com`` or ``http://127.0.0.1:9090``.
        `127.0.0.1`, **AND** it specifies a port, then spotipy will instantiate
        a server on the indicated response to receive the access token from the
        response at the end of the oauth flow (`see the code
-       <https://github.com/spotipy-dev/spotipy/blob/master/spotipy/oauth2.py>`_).
+       <https://github.com/spotipy-dev/spotipy/blob/2.x/spotipy/oauth2.py>`_).
 
 
 Client Credentials Flow
@@ -188,7 +188,7 @@ Tokens are refreshed automatically and stored by default in the project main fol
 As this might not suit everyone's needs, spotipy provides a way to create customized
 cache handlers.
 
-https://github.com/spotipy-dev/spotipy/blob/master/spotipy/cache_handler.py
+https://github.com/spotipy-dev/spotipy/blob/2.x/spotipy/cache_handler.py
 
 The custom cache handler would need to be a class that inherits from the base
 cache handler ``CacheHandler``. The default cache handler ``CacheFileHandler`` is a good example.
