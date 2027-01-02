@@ -213,16 +213,6 @@ class ReviewFollowUpTest(unittest.TestCase):
         self.assertEqual(headers, {"Authorization": "Bearer A"})
         self.assertEqual(msgs, [])
 
-    def test_prompt_for_user_token_has_no_dict_warning(self):
-        with mock.patch.object(SpotifyOAuth, "validate_token", return_value=None), \
-                mock.patch.object(SpotifyOAuth, "get_auth_response", return_value="CODE"), \
-                mock.patch.object(SpotifyOAuth, "_token_info", return_value=dict(TOKEN)):
-            token, msgs, _ = v3_warnings(spotipy.util.prompt_for_user_token, "u", "scope",
-                                         client_id="id", client_secret="s",
-                                         redirect_uri=REDIRECT)
-        self.assertEqual(token, "A")
-        self.assertFalse([m for m in msgs if "get_token_info" in m], msgs)
-
     def test_current_user_uses_an_overridden_me(self):
         class MySpotify(spotipy.Spotify):
             def me(self):
@@ -267,15 +257,14 @@ class ReviewFollowUpTest(unittest.TestCase):
         with mock.patch.object(spotipy.Spotify, "me", new=lambda self: {"id": "new"}):
             self.assertEqual(sp.current_user(), {"id": "new"})
 
-    def test_user_playlist_tracks_uses_an_overridden_playlist_tracks(self):
-        class MySpotify(spotipy.Spotify):
-            def playlist_tracks(self, playlist_id, **kwargs):
-                return {"from": "override", "id": playlist_id}
+    def test_pkce_uses_a_class_patch_of_the_handshake(self):
+        def fixed(self):
+            self.code_verifier, self.code_challenge = "v" * 43, "patched-challenge"
 
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            result = MySpotify(auth="T").user_playlist_tracks(playlist_id="P")
-        self.assertEqual(result, {"from": "override", "id": "P"})
+        auth = SpotifyPKCE(client_id="C", redirect_uri=REDIRECT,
+                           cache_handler=MemoryCacheHandler())
+        with mock.patch.object(SpotifyPKCE, "get_pkce_handshake_parameters", new=fixed):
+            self.assertIn("code_challenge=patched-challenge", auth.get_authorize_url())
 
     def test_pkce_uses_an_overridden_handshake(self):
         class FixedVerifier(SpotifyPKCE):

@@ -7,6 +7,10 @@ memcache_cache_reqs = [
     'pymemcache>=3.5.2'
 ]
 
+redis_reqs = [
+    "redis>=3.5.3",
+]
+
 extra_reqs = {
     'memcache': [
         'pymemcache>=3.5.2'
@@ -16,12 +20,13 @@ extra_reqs = {
         'flake8>=7.3.0',
         'flake8-use-fstring>=1.4',
         'isort>=7.0.0'
-    ]
+    ],
+    'redis': redis_reqs,
 }
 
 setup(
     name='spotipy',
-    version='2.26.1',
+    version='3.0.0.dev0',
     description='A light weight Python library for the Spotify Web API',
     long_description=long_description,
     long_description_content_type="text/markdown",
@@ -33,7 +38,6 @@ setup(
     },
     python_requires='>=3.8',
     install_requires=[
-        "redis>=3.5.3",  # TODO: Move to extras_require in v3
         "requests>=2.25.0",
         "urllib3>=1.26.0"
     ],

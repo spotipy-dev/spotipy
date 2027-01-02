@@ -46,18 +46,18 @@ def _comma_list(value):
 
 class Spotify:
     """
-        Example usage::
+    Example usage::
 
-            import spotipy
+        import spotipy
 
-            urn = 'spotify:artist:3jOstUTkEu2JkjvRdBA5Gu'
-            sp = spotipy.Spotify()
+        urn = 'spotify:artist:3jOstUTkEu2JkjvRdBA5Gu'
+        sp = spotipy.Spotify()
 
-            artist = sp.artist(urn)
-            print(artist)
+        artist = sp.artist(urn)
+        print(artist)
 
-            user = sp.user('plamere')
-            print(user)
+        user = sp.user('plamere')
+        print(user)
     """
     max_retries = 3
     default_retry_codes = (429, 500, 502, 503, 504)
@@ -159,8 +159,8 @@ class Spotify:
         self,
         auth=None,
         requests_session=True,
-        client_credentials_manager=None,
-        oauth_manager=None,
+        client_credentials_manager=None,  # removed in 3.0; slot kept for positional callers
+        oauth_manager=None,  # removed in 3.0; slot kept for positional callers
         auth_manager=None,
         proxies=None,
         requests_timeout=5,
@@ -181,12 +181,13 @@ class Spotify:
             It should generally be a good idea to keep sessions enabled
             for performance reasons (connection pooling).
         :param client_credentials_manager:
-            Deprecated, removed in spotipy 3.0: use ``auth_manager``.
+            Removed in spotipy 3.0: a value other than ``None`` raises
+            ``TypeError``. Use ``auth_manager``.
         :param oauth_manager:
-            Deprecated, removed in spotipy 3.0: use ``auth_manager``.
+            Removed in spotipy 3.0: a value other than ``None`` raises
+            ``TypeError``. Use ``auth_manager``.
         :param auth_manager:
-            SpotifyOauth, SpotifyClientCredentials,
-            or SpotifyImplicitGrant object
+            SpotifyOauth, SpotifyClientCredentials, or SpotifyPKCE object
         :param proxies:
             Definition of proxies (optional).
             See Requests doc https://2.python-requests.org/en/master/user/advanced/#proxies
@@ -212,16 +213,15 @@ class Spotify:
             defaults to 60. Applies to the session spotipy builds, not to a
             ``requests_session`` you pass in.
         """
+        for name, value in (("client_credentials_manager", client_credentials_manager),
+                            ("oauth_manager", oauth_manager)):
+            if value is not None:
+                raise TypeError(
+                    f"`{name}=` was removed in spotipy 3.0; use `auth_manager=` instead. "
+                    f"Migration guide: {_deprecation.MIGRATION_GUIDE_URL}")
         _deprecation.show_v3_notice()
-        if client_credentials_manager is not None:
-            _deprecation.warn_removed("Spotify(client_credentials_manager=...)",
-                                      "Spotify(auth_manager=...)")
-        if oauth_manager is not None:
-            _deprecation.warn_removed("Spotify(oauth_manager=...)", "Spotify(auth_manager=...)")
         self.prefix = "https://api.spotify.com/v1/"
         self._auth = auth
-        self.client_credentials_manager = client_credentials_manager
-        self.oauth_manager = oauth_manager
         self.auth_manager = auth_manager
         self.proxies = proxies
         self.requests_timeout = requests_timeout
@@ -249,12 +249,7 @@ class Spotify:
 
     @auth_manager.setter
     def auth_manager(self, auth_manager):
-        if auth_manager is not None:
-            self._auth_manager = auth_manager
-        else:
-            self._auth_manager = (
-                self.client_credentials_manager or self.oauth_manager
-            )
+        self._auth_manager = auth_manager
 
     def __del__(self):
         """Make sure the connection (pool) gets closed"""
@@ -386,10 +381,11 @@ class Spotify:
         return self._internal_call("PUT", url, payload, kwargs)
 
     def next(self, result):
-        """ returns the next result given a paged result
+        """
+        Returns the next result given a paged result.
 
-            Parameters:
-                - result - a previously returned paged result
+        :param result: A previously returned paged result.
+        :return: The next result.
         """
         if result["next"]:
             return self._get(result["next"])
@@ -397,10 +393,11 @@ class Spotify:
             return None
 
     def previous(self, result):
-        """ returns the previous result given a paged result
+        """
+        Returns the previous result given a paged result.
 
-            Parameters:
-                - result - a previously returned paged result
+        :param result: A previously returned paged result.
+        :return: The previous result.
         """
         if result["previous"]:
             return self._get(result["previous"])
@@ -408,42 +405,46 @@ class Spotify:
             return None
 
     def track(self, track_id, market=None):
-        """ returns a single track given the track's ID, URI or URL
+        """
+        Returns a single track given the track's ID, URI or URL.
 
-            Parameters:
-                - track_id - a spotify URI, URL or ID
-                - market - an ISO 3166-1 alpha-2 country code.
+        :param track_id: A Spotify URI, URL or ID.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The track information.
         """
 
         trid = self._get_id("track", track_id)
         return self._get("tracks/" + trid, market=market)
 
     def tracks(self, tracks, market=None):
-        """ returns a list of tracks given a list of track IDs, URIs, or URLs
+        """
+        Returns a list of tracks given a list of track IDs, URIs, or URLs.
 
-            Parameters:
-                - tracks - a list of spotify URIs, URLs or IDs. Maximum: 50 IDs.
-                - market - an ISO 3166-1 alpha-2 country code.
+        :param tracks: A list of Spotify URIs, URLs or IDs. Maximum: 50 IDs.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The list of tracks information.
         """
 
         tlist = [self._get_id("track", t) for t in tracks]
         return self._get("tracks/?ids=" + ",".join(tlist), market=market)
 
     def artist(self, artist_id):
-        """ returns a single artist given the artist's ID, URI or URL
+        """
+        Returns a single artist given the artist's ID, URI or URL.
 
-            Parameters:
-                - artist_id - an artist ID, URI or URL
+        :param artist_id: An artist ID, URI or URL.
+        :return: The artist information.
         """
 
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid)
 
     def artists(self, artists):
-        """ returns a list of artists given the artist IDs, URIs, or URLs
+        """
+        Returns a list of artists given the artist IDs, URIs, or URLs.
 
-            Parameters:
-                - artists - a list of  artist IDs, URIs or URLs
+        :param artists: A list of artist IDs, URIs or URLs.
+        :return: The list of artists information.
         """
 
         tlist = [self._get_id("artist", a) for a in artists]
@@ -514,11 +515,12 @@ class Spotify:
         return self._get("artists/" + trid + "/related-artists")
 
     def album(self, album_id, market=None):
-        """ returns a single album given the album's ID, URIs or URL
+        """
+        Returns a single album given the album's ID, URI or URL.
 
-            Parameters:
-                - album_id - the album ID, URI or URL
-                - market - an ISO 3166-1 alpha-2 country code
+        :param album_id: The album ID, URI or URL.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The album information.
         """
 
         trid = self._get_id("album", album_id)
@@ -528,14 +530,14 @@ class Spotify:
             return self._get("albums/" + trid)
 
     def album_tracks(self, album_id, limit=50, offset=0, market=None):
-        """ Get Spotify catalog information about an album's tracks
+        """
+        Get Spotify catalog information about an album's tracks.
 
-            Parameters:
-                - album_id - the album ID, URI or URL
-                - limit  - the number of items to return
-                - offset - the index of the first item to return
-                - market - an ISO 3166-1 alpha-2 country code.
-
+        :param album_id: The album ID, URI or URL.
+        :param limit: The number of items to return.
+        :param offset: The index of the first item to return.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The album's tracks information.
         """
 
         trid = self._get_id("album", album_id)
@@ -544,11 +546,12 @@ class Spotify:
         )
 
     def albums(self, albums, market=None):
-        """ returns a list of albums given the album IDs, URIs, or URLs
+        """
+        Returns a list of albums given the album IDs, URIs, or URLs.
 
-            Parameters:
-                - albums - a list of  album IDs, URIs or URLs
-                - market - an ISO 3166-1 alpha-2 country code
+        :param albums: A list of album IDs, URIs or URLs.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The list of albums information.
         """
 
         tlist = [self._get_id("album", a) for a in albums]
@@ -558,47 +561,50 @@ class Spotify:
             return self._get("albums/?ids=" + ",".join(tlist))
 
     def show(self, show_id, market=None):
-        """ returns a single show given the show's ID, URIs or URL
+        """
+        Returns a single show given the show's ID, URI or URL.
 
-            Parameters:
-                - show_id - the show ID, URI or URL
-                - market - an ISO 3166-1 alpha-2 country code.
-                           The show must be available in the given market.
-                           If user-based authorization is in use, the user's country
-                           takes precedence. If neither market nor user country are
-                           provided, the content is considered unavailable for the client.
+        :param show_id: The show ID, URI or URL.
+        :param market: An ISO 3166-1 alpha-2 country code.
+            The show must be available in the given market.
+            If user-based authorization is in use, the user's country takes precedence.
+            If neither market nor user country are provided,
+            the content is considered unavailable for the client.
+        :return: The show information.
         """
 
         trid = self._get_id("show", show_id)
         return self._get("shows/" + trid, market=market)
 
     def shows(self, shows, market=None):
-        """ returns a list of shows given the show IDs, URIs, or URLs
+        """
+        Returns a list of shows given the show IDs, URIs, or URLs.
 
-            Parameters:
-                - shows - a list of show IDs, URIs or URLs
-                - market - an ISO 3166-1 alpha-2 country code.
-                           Only shows available in the given market will be returned.
-                           If user-based authorization is in use, the user's country
-                           takes precedence. If neither market nor user country are
-                           provided, the content is considered unavailable for the client.
+        :param shows: A list of show IDs, URIs or URLs.
+        :param market: An ISO 3166-1 alpha-2 country code.
+            The shows must be available in the given market.
+            If user-based authorization is in use, the user's country takes precedence.
+            If neither market nor user country are provided,
+            the content is considered unavailable for the client.
+        :return: The list of shows information.
         """
 
         tlist = [self._get_id("show", s) for s in shows]
         return self._get("shows/?ids=" + ",".join(tlist), market=market)
 
     def show_episodes(self, show_id, limit=50, offset=0, market=None):
-        """ Get Spotify catalog information about a show's episodes
+        """
+        Get Spotify catalog information about a show's episodes.
 
-            Parameters:
-                - show_id - the show ID, URI or URL
-                - limit  - the number of items to return
-                - offset - the index of the first item to return
-                - market - an ISO 3166-1 alpha-2 country code.
-                           Only episodes available in the given market will be returned.
-                           If user-based authorization is in use, the user's country
-                           takes precedence. If neither market nor user country are
-                           provided, the content is considered unavailable for the client.
+        :param show_id: The show ID, URI or URL.
+        :param limit: The number of items to return.
+        :param offset: The index of the first item to return.
+        :param market: An ISO 3166-1 alpha-2 country code.
+            The episodes must be available in the given market.
+            If user-based authorization is in use, the user's country takes precedence.
+            If neither market nor user country are provided,
+            the content is considered unavailable for the client.
+        :return: The show's episodes information.
         """
 
         trid = self._get_id("show", show_id)
@@ -607,30 +613,32 @@ class Spotify:
         )
 
     def episode(self, episode_id, market=None):
-        """ returns a single episode given the episode's ID, URIs or URL
+        """
+        Returns a single episode given the episode's ID, URI or URL.
 
-            Parameters:
-                - episode_id - the episode ID, URI or URL
-                - market - an ISO 3166-1 alpha-2 country code.
-                           The episode must be available in the given market.
-                           If user-based authorization is in use, the user's country
-                           takes precedence. If neither market nor user country are
-                           provided, the content is considered unavailable for the client.
+        :param episode_id: The episode ID, URI or URL.
+        :param market: An ISO 3166-1 alpha-2 country code.
+            The episode must be available in the given market.
+            If user-based authorization is in use, the user's country takes precedence.
+            If neither market nor user country are provided,
+            the content is considered unavailable for the client.
+        :return: The episode information.
         """
 
         trid = self._get_id("episode", episode_id)
         return self._get("episodes/" + trid, market=market)
 
     def episodes(self, episodes, market=None):
-        """ returns a list of episodes given the episode IDs, URIs, or URLs
+        """
+        Returns a list of episodes given the episode IDs, URIs, or URLs.
 
-            Parameters:
-                - episodes - a list of episode IDs, URIs or URLs
-                - market - an ISO 3166-1 alpha-2 country code.
-                           Only episodes available in the given market will be returned.
-                           If user-based authorization is in use, the user's country
-                           takes precedence. If neither market nor user country are
-                           provided, the content is considered unavailable for the client.
+        :param episodes: A list of episode IDs, URIs or URLs.
+        :param market: An ISO 3166-1 alpha-2 country code.
+            The episodes must be available in the given market.
+            If user-based authorization is in use, the user's country takes precedence.
+            If neither market nor user country are provided,
+            the content is considered unavailable for the client.
+        :return: The list of episodes information.
         """
 
         tlist = [self._get_id("episode", e) for e in episodes]
@@ -659,19 +667,22 @@ class Spotify:
         return self._get("search", **params)
 
     def search_markets(self, q, limit=10, offset=0, type="track", markets=None, total=None):
-        """ (experimental) Searches multiple markets for an item
+        """
+        (Experimental) Searches multiple markets for an item.
 
-            Parameters:
-                - q - the search query (see how to write a query in the
-                      official documentation https://developer.spotify.com/documentation/web-api/reference/search/)  # noqa
-                - limit  - the number of items to return (min = 1, default = 10, max = 50). If a search is to be done on multiple
-                            markets, then this limit is applied to each market. (e.g. search US, CA, MX each with a limit of 10).
-                            If multiple types are specified, this applies to each type.
-                - offset - the index of the first item to return
-                - type - the types of items to return. One or more of 'artist', 'album',
-                         'track', 'playlist', 'show', or 'episode'. If multiple types are desired, pass in a comma separated string.
-                - markets - A list of ISO 3166-1 alpha-2 country codes. Search all country markets by default.
-                - total - the total number of results to return across multiple markets and types.
+        :param q: The search query. (see how to write a query in the official documentation:
+            https://developer.spotify.com/documentation/web-api/reference/search/)
+        :param limit: The number of items to return (min = 1, default = 10, max = 50).
+            The limit applies to each market and to each type
+            (e.g. US, CA and MX each with a limit of 10).
+        :param offset: The index of the first item to return.
+        :param type: The type of item to search for. One or more of 'artist', 'album',
+            'track', 'playlist', 'show', and 'episode'.  If multiple types are desired,
+            pass in a comma separated string; e.g., 'track,album,episode'.
+        :param markets: A list of ISO 3166-1 alpha-2 country codes.
+            Searches all country markets by default.
+        :param total: The total number of items to return across all markets.
+        :return: The search results.
         """
         _deprecation.warn(
             "Searching multiple markets is an experimental feature. "
@@ -693,31 +704,33 @@ class Spotify:
         return self._search_multiple_markets(q, limit, offset, type, markets, total)
 
     def user(self, user):
-        """ Gets basic profile information about a Spotify User
+        """
+        Gets basic profile information about a Spotify User.
 
-            Parameters:
-                - user - the id of the usr
+        :param user: The ID of the user.
+        :return: The user's profile information.
         """
         return self._get("users/" + self._get_user_id(user))
 
     def current_user_playlists(self, limit=50, offset=0):
-        """ Get current user playlists without required getting his profile
-            Parameters:
-                - limit  - the number of items to return
-                - offset - the index of the first item to return
+        """
+        Get current user playlists without requiring getting their profile.
+
+        :param limit: The number of items to return.
+        :param offset: The index of the first item to return.
+        :return: The current user's playlists.
         """
         return self._get("me/playlists", limit=limit, offset=offset)
 
     def playlist(self, playlist_id, fields=None, market=None, additional_types=("track",)):
-        """ Gets playlist by id.
+        """
+        Gets a playlist by ID.
 
-            Parameters:
-                - playlist - the id of the playlist
-                - fields - which fields to return
-                - market - An ISO 3166-1 alpha-2 country code or the
-                           string from_token.
-                - additional_types - list of item types to return.
-                                     valid types are: track and episode
+        :param playlist_id: The ID of the playlist.
+        :param fields: Which fields to return.
+        :param market: An ISO 3166-1 alpha-2 country code or the string from_token.
+        :param additional_types: List of item types to return. Valid types are: track and episode.
+        :return: The playlist information.
         """
         plid = self._get_id("playlist", playlist_id)
         return self._get(
@@ -726,37 +739,6 @@ class Spotify:
             market=market,
             additional_types=_comma_list(additional_types),
         )
-
-    def playlist_tracks(
-        self,
-        playlist_id,
-        fields=None,
-        limit=50,
-        offset=0,
-        market=None,
-        additional_types=("track",)
-    ):
-        """ Get full details of the tracks of a playlist.
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_items(playlist_id, ..., additional_types=('track',))` instead.
-
-            Parameters:
-                - playlist_id - the playlist ID, URI or URL
-                - fields - which fields to return
-                - limit - the maximum number of tracks to return
-                - offset - the index of the first track to return
-                - market - an ISO 3166-1 alpha-2 country code.
-                - additional_types - list of item types to return.
-                                     valid types are: track and episode
-        """
-        _deprecation.warn_removed(
-            "`playlist_tracks(...)`",
-            "`playlist_items(playlist_id, ..., additional_types=('track',))` (its default "
-            "`limit` is 50, not 100)")
-        return self.playlist_items(playlist_id, fields, limit, offset,
-                                   market, additional_types)
 
     def playlist_items(
         self,
@@ -767,16 +749,16 @@ class Spotify:
         market=None,
         additional_types=("track", "episode")
     ):
-        """ Get full details of the tracks and episodes of a playlist.
+        """
+        Get full details of the tracks and episodes of a playlist.
 
-            Parameters:
-                - playlist_id - the playlist ID, URI or URL
-                - fields - which fields to return
-                - limit - the maximum number of tracks to return
-                - offset - the index of the first track to return
-                - market - an ISO 3166-1 alpha-2 country code.
-                - additional_types - list of item types to return.
-                                     valid types are: track and episode
+        :param playlist_id: The playlist ID, URI or URL.
+        :param fields: Which fields to return.
+        :param limit: The maximum number of tracks to return.
+        :param offset: The index of the first track to return.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :param additional_types: List of item types to return. Valid types are: track and episode.
+        :return: The playlist's items information.
         """
         plid = self._get_id("playlist", playlist_id)
         return self._get(
@@ -789,21 +771,22 @@ class Spotify:
         )
 
     def playlist_cover_image(self, playlist_id):
-        """ Get cover image of a playlist.
+        """
+        Get cover image of a playlist.
 
-            Parameters:
-                - playlist_id - the playlist ID, URI or URL
+        :param playlist_id: The playlist ID, URI or URL.
+        :return: The playlist's cover image.
         """
         plid = self._get_id("playlist", playlist_id)
         return self._get(f"playlists/{plid}/images")
 
     def playlist_upload_cover_image(self, playlist_id, image_b64):
-        """ Replace the image used to represent a specific playlist
+        """
+        Replace the image used to represent a specific playlist.
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - image_b64 - image data as a Base64 encoded JPEG image string
-                    (maximum payload size is 256 KB)
+        :param playlist_id: The playlist ID, URI or URL.
+        :param image_b64: Base64 encoded JPEG image data, maximum payload size is 256 KB.
+        :return: The response from the API.
         """
         plid = self._get_id("playlist", playlist_id)
         return self._put(
@@ -812,79 +795,18 @@ class Spotify:
             content_type="image/jpeg",
         )
 
-    def user_playlist(self, user, playlist_id=None, fields=None, market=None):
-        """ Gets a single playlist of a user
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist(playlist_id)` instead. Calling it without a ``playlist_id`` (the
-            starred playlist, which Spotify removed) is also removed in spotipy 3.0.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - fields - which fields to return
-        """
-        if playlist_id is None:
-            _deprecation.warn_removed(
-                "`user_playlist(user)` without a playlist_id (Spotify removed the "
-                "starred playlist)", "`playlist(playlist_id)`")
-            return self._get(f"users/{self._get_user_id(user)}/starred")
-        _deprecation.warn_removed("`user_playlist(user, playlist_id)`",
-                                  "`playlist(playlist_id)`")
-        return self.playlist(playlist_id, fields=fields, market=market)
-
-    def user_playlist_tracks(
-        self,
-        user=None,
-        playlist_id=None,
-        fields=None,
-        limit=100,
-        offset=0,
-        market=None,
-    ):
-        """ Get full details of the tracks of a playlist owned by a user.
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_items(playlist_id, additional_types=('track',))` instead.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - fields - which fields to return
-                - limit - the maximum number of tracks to return
-                - offset - the index of the first track to return
-                - market - an ISO 3166-1 alpha-2 country code.
-        """
-        _deprecation.warn_removed(
-            "`user_playlist_tracks(...)`",
-            "`playlist_items(playlist_id, ..., additional_types=('track',))` (its default "
-            "`limit` is 50, not 100)")
-        if self._replaced("playlist_tracks"):
-            # 2.x called playlist_tracks(); keep using a subclass override or mock of it
-            return self.playlist_tracks(
-                playlist_id, limit=limit, offset=offset, fields=fields, market=market)
-        return self.playlist_items(
-            playlist_id,
-            limit=limit,
-            offset=offset,
-            fields=fields,
-            market=market,
-            additional_types=("track",),
-        )
-
     def user_playlists(self, user, limit=50, offset=0):
-        """ Gets playlists of a user
+        """
+        Gets playlists of a user.
 
-            Parameters:
-                - user - the id of the usr
-                - limit  - the number of items to return
-                - offset - the index of the first item to return
+        :param user: The ID of the user.
+        :param limit: The number of items to return.
+        :param offset: The index of the first item to return.
+        :return: The user's playlists.
 
-            For the current user's playlists, use ``current_user_playlists(...)``.
-            Spotify doesn't offer this endpoint to Personal-tier apps created since
-            Feb 2026; see the "Endpoints and app tiers" docs page.
+        For the current user's playlists, use ``current_user_playlists(...)``.
+        Spotify doesn't offer this endpoint to Personal-tier apps created since
+        Feb 2026; see the "Endpoints and app tiers" docs page.
         """
         return self._get(
             f"users/{self._get_user_id(user)}/playlists", limit=limit, offset=offset
@@ -935,263 +857,6 @@ class Spotify:
 
         return self._post("me/playlists", payload=data)
 
-    def user_playlist_change_details(
-        self,
-        user,
-        playlist_id,
-        name=None,
-        public=None,
-        collaborative=None,
-        description=None,
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Changes a playlist's name and/or public/private state
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_change_details(playlist_id, ...)` instead.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - name - optional name of the playlist
-                - public - optional is the playlist public
-                - collaborative - optional is the playlist collaborative
-                - description - optional description of the playlist
-        """
-        _deprecation.warn_removed("`user_playlist_change_details(...)`",
-                                  "`playlist_change_details(playlist_id, ...)`")
-
-        return self.playlist_change_details(playlist_id, name, public,
-                                            collaborative, description)
-
-    def user_playlist_unfollow(self, user, playlist_id):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Unfollows (deletes) a playlist for a user
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `current_user_unfollow_playlist(playlist_id)` instead.
-
-            Parameters:
-                - user - the id of the user
-                - name - the name of the playlist
-        """
-        _deprecation.warn_removed("`user_playlist_unfollow(...)`",
-                                  "`current_user_unfollow_playlist(playlist_id)`")
-        return self.current_user_unfollow_playlist(playlist_id)
-
-    def user_playlist_add_tracks(
-        self, user, playlist_id, tracks, position=None
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Adds tracks to a playlist
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_add_items(playlist_id, tracks)` instead.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - tracks - a list of track URIs, URLs or IDs
-                - position - the position to add the tracks
-        """
-        _deprecation.warn_removed("`user_playlist_add_tracks(...)`",
-                                  "`playlist_add_items(playlist_id, tracks)`")
-
-        tracks = [self._get_uri("track", tid, also=("episode",)) for tid in tracks]
-        return self.playlist_add_items(playlist_id, tracks, position)
-
-    def user_playlist_add_episodes(
-        self, user, playlist_id, episodes, position=None
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Adds episodes to a playlist
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_add_items(playlist_id, episodes)` instead, with episode URIs or
-            URLs: it takes a bare ID as a track.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - episodes - a list of track URIs, URLs or IDs
-                - position - the position to add the episodes
-        """
-        _deprecation.warn_removed("`user_playlist_add_episodes(...)`",
-                                  "`playlist_add_items(playlist_id, episodes)` with episode "
-                                  "URIs or URLs (a bare ID is taken as a track)")
-
-        episodes = [self._get_uri("episode", tid, also=("track",)) for tid in episodes]
-        return self.playlist_add_items(playlist_id, episodes, position)
-
-    def user_playlist_replace_tracks(self, user, playlist_id, tracks):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Replace all tracks in a playlist for a user
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_replace_items(playlist_id, tracks)` instead.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - tracks - the list of track ids to add to the playlist
-        """
-        _deprecation.warn_removed("`user_playlist_replace_tracks(...)`",
-                                  "`playlist_replace_items(playlist_id, tracks)`")
-        return self.playlist_replace_items(playlist_id, tracks)
-
-    def user_playlist_reorder_tracks(
-        self,
-        user,
-        playlist_id,
-        range_start,
-        insert_before,
-        range_length=1,
-        snapshot_id=None,
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Reorder tracks in a playlist from a user
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_reorder_items(playlist_id, ...)` instead.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - range_start - the position of the first track to be reordered
-                - range_length - optional the number of tracks to be reordered
-                                 (default: 1)
-                - insert_before - the position where the tracks should be
-                                  inserted
-                - snapshot_id - optional playlist's snapshot ID
-        """
-        _deprecation.warn_removed("`user_playlist_reorder_tracks(...)`",
-                                  "`playlist_reorder_items(playlist_id, ...)`")
-        return self.playlist_reorder_items(playlist_id, range_start,
-                                           insert_before, range_length,
-                                           snapshot_id)
-
-    def user_playlist_remove_all_occurrences_of_tracks(
-        self, user, playlist_id, tracks, snapshot_id=None
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Removes all occurrences of the given tracks from the given playlist
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `playlist_remove_all_occurrences_of_items(playlist_id, tracks)` instead.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - tracks - the list of track ids to remove from the playlist
-                - snapshot_id - optional id of the playlist snapshot
-        """
-        _deprecation.warn_removed(
-            "`user_playlist_remove_all_occurrences_of_tracks(...)`",
-            "`playlist_remove_all_occurrences_of_items(playlist_id, tracks)`")
-        return self.playlist_remove_all_occurrences_of_items(playlist_id,
-                                                             tracks,
-                                                             snapshot_id)
-
-    def user_playlist_remove_specific_occurrences_of_tracks(
-        self, user, playlist_id, tracks, snapshot_id=None
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Removes specific occurrences of the given tracks from the given playlist
-
-            .. deprecated::
-            Removed in spotipy 3.0 (Spotify removed its endpoint). Spotify now ignores
-            positions: remove every copy with
-            `playlist_remove_all_occurrences_of_items(playlist_id, items)`, then add back
-            the ones to keep with `playlist_add_items(..., position=...)`.
-
-            Parameters:
-                - user - the id of the user
-                - playlist_id - the id of the playlist
-                - tracks - an array of objects containing Spotify URIs of the
-                    tracks to remove with their current positions in the
-                    playlist.  For example:
-                        [  { "uri":"4iV5W9uYEdYUVa79Axb7Rh", "positions":[2] },
-                        { "uri":"1301WleyT98MSxVHPZCA6M", "positions":[7] } ]
-                - snapshot_id - optional id of the playlist snapshot
-        """
-        _deprecation.warn_removed(
-            "`user_playlist_remove_specific_occurrences_of_tracks(...)` (Spotify removed "
-            "its endpoint)",
-            "`playlist_remove_all_occurrences_of_items(playlist_id, items)`, which removes "
-            "every copy of a track (Spotify ignores positions now), then add back the "
-            "copies to keep with `playlist_add_items(..., position=...)`,")
-        plid = self._get_id("playlist", playlist_id)
-        ftracks = []
-        for tr in tracks:
-            ftracks.append(
-                {
-                    "uri": self._get_uri("track", tr["uri"]),
-                    "positions": tr["positions"],
-                }
-            )
-        payload = {"tracks": ftracks}
-        if snapshot_id:
-            payload["snapshot_id"] = snapshot_id
-        return self._delete(
-            f"users/{self._get_user_id(user)}/playlists/{plid}/tracks",
-            payload=payload,
-        )
-
-    def user_playlist_follow_playlist(self, playlist_owner_id, playlist_id):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Add the current authenticated user as a follower of a playlist.
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `current_user_follow_playlist(playlist_id)` instead.
-
-            Parameters:
-                - playlist_owner_id - the user id of the playlist owner
-                - playlist_id - the id of the playlist
-        """
-        _deprecation.warn_removed("`user_playlist_follow_playlist(...)`",
-                                  "`current_user_follow_playlist(playlist_id)`")
-        return self.current_user_follow_playlist(playlist_id)
-
-    def user_playlist_is_following(
-        self, playlist_owner_id, playlist_id, user_ids
-    ):
-        """ This function is no longer in use, please use the recommended function in the warning!
-
-            Check to see if the given users are following the given playlist
-
-            .. deprecated::
-            Removed in spotipy 3.0. Use
-            `current_user_saved_items([playlist_uri])` instead, which checks
-            whether the current user follows the playlist.
-
-            Parameters:
-                - playlist_owner_id - the user id of the playlist owner
-                - playlist_id - the id of the playlist
-                - user_ids - the ids of the users that you want to check to see
-                    if they follow the playlist. Maximum: 5 ids.
-        """
-        _deprecation.warn_removed("`user_playlist_is_following(...)`",
-                                  "`current_user_saved_items([playlist_uri])` (it only "
-                                  "checks the current user)")
-        return self.playlist_is_following(playlist_id, user_ids)
-
     def playlist_change_details(
         self,
         playlist_id,
@@ -1200,15 +865,15 @@ class Spotify:
         collaborative=None,
         description=None,
     ):
-        """ Changes a playlist's name and/or public/private state,
-            collaborative state, and/or description
+        """
+        Change a playlist's details.
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - name - optional name of the playlist
-                - public - optional is the playlist public
-                - collaborative - optional is the playlist collaborative
-                - description - optional description of the playlist
+        :param playlist_id: The ID of the playlist.
+        :param name: The new name of the playlist.
+        :param public: Whether the playlist is public.
+        :param collaborative: Whether the playlist is collaborative.
+        :param description: The new description of the playlist.
+        :return: The response from the API.
         """
 
         for param, value, kind in (("name", name, str), ("public", public, bool),
@@ -1232,11 +897,11 @@ class Spotify:
         )
 
     def current_user_unfollow_playlist(self, playlist_id):
-        """ Unfollows (deletes) a playlist for the current authenticated
-            user
+        """
+        Unfollows (deletes) a playlist for the current authenticated user.
 
-            Parameters:
-                - playlist_id - the id of the playlist
+        :param playlist_id: The ID of the playlist.
+        :return: The response from the API.
         """
         playlist_uri = "spotify:playlist:" + self._get_id("playlist", playlist_id)
         return self._delete("me/library", uris=playlist_uri)
@@ -1244,12 +909,14 @@ class Spotify:
     def playlist_add_items(
         self, playlist_id, items, position=None
     ):
-        """ Adds tracks/episodes to a playlist
+        """
+        Add one or more items to a user's playlist.
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - items - a list of track/episode URIs or URLs
-                - position - the position to add the tracks
+        :param playlist_id: The playlist ID, URI or URL.
+        :param items: A list of item URIs, URLs or IDs (a bare ID is taken as a track).
+        :param position: The position to insert the items, a zero-based index.
+            If omitted, the items will be appended to the playlist.
+        :return: The response from the API.
         """
         plid = self._get_id("playlist", playlist_id)
         ftracks = [self._get_playlist_item_uri(item) for item in items]
@@ -1260,11 +927,12 @@ class Spotify:
         )
 
     def playlist_replace_items(self, playlist_id, items):
-        """ Replace all tracks/episodes in a playlist
+        """
+        Replace all items in a playlist.
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - items - list of track/episode ids to comprise playlist
+        :param playlist_id: The playlist ID, URI or URL.
+        :param items: A list of item URIs, URLs or IDs (a bare ID is taken as a track).
+        :return: The response from the API.
         """
         plid = self._get_id("playlist", playlist_id)
         ftracks = [self._get_playlist_item_uri(item) for item in items]
@@ -1281,16 +949,15 @@ class Spotify:
         range_length=1,
         snapshot_id=None,
     ):
-        """ Reorder tracks in a playlist
+        """
+        Reorder a playlist's items.
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - range_start - the position of the first track to be reordered
-                - range_length - optional the number of tracks to be reordered
-                                 (default: 1)
-                - insert_before - the position where the tracks should be
-                                  inserted
-                - snapshot_id - optional playlist's snapshot ID
+        :param playlist_id: The playlist ID, URI or URL.
+        :param range_start: The position of the first item to be reordered.
+        :param insert_before: The position where the items should be inserted.
+        :param range_length: The number of items to be reordered. Default: 1.
+        :param snapshot_id: The playlist's snapshot ID.
+        :return: The response from the API.
         """
         plid = self._get_id("playlist", playlist_id)
         payload = {
@@ -1307,13 +974,13 @@ class Spotify:
     def playlist_remove_all_occurrences_of_items(
         self, playlist_id, items, snapshot_id=None
     ):
-        """ Removes all occurrences of the given tracks/episodes from the given playlist
+        """
+        Remove all occurrences of specific items from a playlist.
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - items - list of track/episode ids to remove from the playlist
-                - snapshot_id - optional id of the playlist snapshot
-
+        :param playlist_id: The playlist ID, URI or URL.
+        :param items: A list of item URIs, URLs or IDs (a bare ID is taken as a track).
+        :param snapshot_id: The playlist's snapshot ID.
+        :return: The response from the API.
         """
 
         plid = self._get_id("playlist", playlist_id)
@@ -1328,19 +995,21 @@ class Spotify:
     def playlist_remove_specific_occurrences_of_items(
         self, playlist_id, items, snapshot_id=None
     ):
-        """ Removes specific occurrences of the given tracks from the given playlist
+        """
+        Remove specific occurrences of items from a playlist.
 
-            Warning: Spotify has been reported to ignore ``positions`` and remove
-            **every** copy of the item (#1098).
+        Warning: Spotify has been reported to ignore ``positions`` and remove
+        **every** copy of the item (#1098).
 
-            Parameters:
-                - playlist_id - the id of the playlist
-                - items - an array of objects containing Spotify URIs of the
-                    tracks/episodes to remove with their current positions in
-                    the playlist.  For example:
-                        [  { "uri":"4iV5W9uYEdYUVa79Axb7Rh", "positions":[2] },
-                        { "uri":"1301WleyT98MSxVHPZCA6M", "positions":[7] } ]
-                - snapshot_id - optional id of the playlist snapshot
+        :param playlist_id: The playlist ID, URI or URL.
+        :param items: A list of dictionaries containing item URIs, URLs or IDs and their
+            positions in the playlist, for example::
+
+                [{"uri": "4iV5W9uYEdYUVa79Axb7Rh", "positions": [2]},
+                 {"uri": "1301WleyT98MSxVHPZCA6M", "positions": [7]}]
+
+        :param snapshot_id: The playlist's snapshot ID.
+        :return: The response from the API.
         """
 
         plid = self._get_id("playlist", playlist_id)
@@ -1363,9 +1032,8 @@ class Spotify:
         """
         Add the current authenticated user as a follower of a playlist.
 
-        Parameters:
-            - playlist_id - the id of the playlist
-
+        :param playlist_id: The ID of the playlist.
+        :return: The response from the API.
         """
         return self._put("me/library", uris=self._get_uri("playlist", playlist_id))
 
@@ -1373,13 +1041,11 @@ class Spotify:
         self, playlist_id, user_ids
     ):
         """
-        Check to see if the given users are following the given playlist
+        Check if one or more users are following a playlist.
 
-        Parameters:
-            - playlist_id - the id of the playlist
-            - user_ids - the ids of the users that you want to check to see
-                if they follow the playlist. Maximum: 5 ids.
-
+        :param playlist_id: The ID of the playlist.
+        :param user_ids: A list of user IDs. Maximum: 5 IDs.
+        :return: A list of booleans indicating whether each user is following the playlist.
         """
         _deprecation.warn_spotify_deprecated(
             "playlist_is_following(..., user_ids=...)",
@@ -1409,17 +1075,25 @@ class Spotify:
         return self._get("me/library/contains", uris=",".join(valid_uris))
 
     def me(self):
-        """ Get detailed profile information about the current user.
-            An alias for the 'current_user' method, removed in spotipy 3.0:
-            use ``current_user()``.
+        """
+        Get detailed profile information about the current user.
+        An alias for the `current_user` method, removed in spotipy 3.0:
+        use ``current_user()``.
+
+        :return: The current user's profile information.
         """
         _deprecation.warn_removed("`me()`", "`current_user()`")
         return self._get("me")
 
+    _original_me = me  # saved once, so a later class-level patch of me() is detected
+
     def current_user(self):
-        """ Get detailed profile information about the current user.
         """
-        if self._replaced("me"):
+        Get detailed profile information about the current user.
+
+        :return: The current user's profile information.
+        """
+        if getattr(self.me, "__func__", None) is not self._original_me.__func__:
             return self.me()  # 2.x: a subclass override or a mock of me() is still used
         return self._get("me")
 
@@ -1443,43 +1117,43 @@ class Spotify:
         )
 
     def current_user_saved_albums(self, limit=20, offset=0, market=None):
-        """ Gets a list of the albums saved in the current authorized user's
-            "Your Music" library
+        """
+        Get a list of the albums saved in the current authorized user's library.
 
-            Parameters:
-                - limit - the number of albums to return (MAX_LIMIT=50)
-                - offset - the index of the first album to return
-                - market - an ISO 3166-1 alpha-2 country code.
-
+        :param limit: The number of items to return. Maximum: 50.
+        :param offset: The index of the first item to return.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The list of saved albums.
         """
         return self._get("me/albums", limit=limit, offset=offset, market=market)
 
     def current_user_saved_albums_add(self, albums=[]):
-        """ Add one or more albums to the current user's
-            "Your Music" library.
-            Parameters:
-                - albums - a list of album URIs, URLs or IDs
+        """
+        Add one or more albums to the current user's library.
+
+        :param albums: A list of album IDs, URIs or URLs.
+        :return: The response from the API.
         """
 
         alist = [self._get_uri("album", a) for a in albums]
         return self._put("me/library", uris=",".join(alist))
 
     def current_user_saved_albums_delete(self, albums=[]):
-        """ Remove one or more albums from the current user's
-            "Your Music" library.
+        """
+        Remove one or more albums from the current user's library.
 
-            Parameters:
-                - albums - a list of album URIs, URLs or IDs
+        :param albums: A list of album IDs, URIs or URLs.
+        :return: The response from the API.
         """
         alist = [self._get_uri("album", a) for a in albums]
         return self._delete("me/library", uris=",".join(alist))
 
     def current_user_saved_albums_contains(self, albums=[]):
-        """ Check if one or more albums is already saved in
-            the current Spotify user’s “Your Music” library.
+        """
+        Check if one or more albums are already saved in the current user's library.
 
-            Parameters:
-                - albums - a list of album URIs, URLs or IDs
+        :param albums: A list of album IDs, URIs or URLs.
+        :return: A list of booleans indicating whether each album is saved.
         """
         alist = [self._get_uri("album", a) for a in albums]
         return self._get("me/library/contains", uris=",".join(alist))
@@ -1497,11 +1171,11 @@ class Spotify:
         return self._get("me/tracks", limit=limit, offset=offset, market=market)
 
     def current_user_saved_tracks_add(self, tracks=None):
-        """ Add one or more tracks to the current user's
-            "Your Music" library.
+        """
+        Add one or more tracks to the current user's library.
 
-            Parameters:
-                - tracks - a list of track URIs, URLs or IDs
+        :param tracks: A list of track IDs, URIs or URLs.
+        :return: The response from the API.
         """
         tlist = []
         if tracks is not None:
@@ -1509,11 +1183,11 @@ class Spotify:
         return self._put("me/library", uris=",".join(tlist))
 
     def current_user_saved_tracks_delete(self, tracks=None):
-        """ Remove one or more tracks from the current user's
-            "Your Music" library.
+        """
+        Remove one or more tracks from the current user's library.
 
-            Parameters:
-                - tracks - a list of track URIs, URLs or IDs
+        :param tracks: A list of track IDs, URIs or URLs.
+        :return: The response from the API.
         """
         tlist = []
         if tracks is not None:
@@ -1521,11 +1195,11 @@ class Spotify:
         return self._delete("me/library", uris=",".join(tlist))
 
     def current_user_saved_tracks_contains(self, tracks=None):
-        """ Check if one or more tracks is already saved in
-            the current Spotify user’s “Your Music” library.
+        """
+        Check if one or more tracks are already saved in the current user's library.
 
-            Parameters:
-                - tracks - a list of track URIs, URLs or IDs
+        :param tracks: A list of track IDs, URIs or URLs.
+        :return: A list of booleans indicating whether each track is saved.
         """
         tlist = []
         if tracks is not None:
@@ -1533,23 +1207,22 @@ class Spotify:
         return self._get("me/library/contains", uris=",".join(tlist))
 
     def current_user_saved_episodes(self, limit=20, offset=0, market=None):
-        """ Gets a list of the episodes saved in the current authorized user's
-            "Your Music" library
+        """
+        Get a list of the episodes saved in the current authorized user's library.
 
-            Parameters:
-                - limit - the number of episodes to return
-                - offset - the index of the first episode to return
-                - market - an ISO 3166-1 alpha-2 country code
-
+        :param limit: The number of items to return.
+        :param offset: The index of the first item to return.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The list of saved episodes.
         """
         return self._get("me/episodes", limit=limit, offset=offset, market=market)
 
     def current_user_saved_episodes_add(self, episodes=None):
-        """ Add one or more episodes to the current user's
-            "Your Music" library.
+        """
+        Add one or more episodes to the current user's library.
 
-            Parameters:
-                - episodes - a list of episode URIs, URLs or IDs
+        :param episodes: A list of episode IDs, URIs or URLs.
+        :return: The response from the API.
         """
         elist = []
         if episodes is not None:
@@ -1557,11 +1230,11 @@ class Spotify:
         return self._put("me/library", uris=",".join(elist))
 
     def current_user_saved_episodes_delete(self, episodes=None):
-        """ Remove one or more episodes from the current user's
-            "Your Music" library.
+        """
+        Remove one or more episodes from the current user's library.
 
-            Parameters:
-                - episodes - a list of episode URIs, URLs or IDs
+        :param episodes: A list of episode IDs, URIs or URLs.
+        :return: The response from the API.
         """
         elist = []
         if episodes is not None:
@@ -1569,76 +1242,74 @@ class Spotify:
         return self._delete("me/library", uris=",".join(elist))
 
     def current_user_saved_episodes_contains(self, episodes=None):
-        """ Check if one or more episodes is already saved in
-            the current Spotify user’s “Your Music” library.
+        """
+        Check if one or more episodes are already saved in the current user's library.
 
-            Parameters:
-                - episodes - a list of episode URIs, URLs or IDs
+        :param episodes: A list of episode IDs, URIs or URLs.
+        :return: A list of booleans indicating whether each episode is saved.
         """
         elist = [self._get_uri("episode", e) for e in episodes or []]
         return self._get("me/library/contains", uris=",".join(elist))
 
     def current_user_saved_shows(self, limit=20, offset=0, market=None):
-        """ Gets a list of the shows saved in the current authorized user's
-            "Your Music" library
+        """
+        Get a list of the shows saved in the current authorized user's library.
 
-            Parameters:
-                - limit - the number of shows to return
-                - offset - the index of the first show to return
-                - market - an ISO 3166-1 alpha-2 country code
-
+        :param limit: The number of items to return.
+        :param offset: The index of the first item to return.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The list of saved shows.
         """
         return self._get("me/shows", limit=limit, offset=offset, market=market)
 
     def current_user_saved_shows_add(self, shows=[]):
-        """ Add one or more albums to the current user's
-            "Your Music" library.
-            Parameters:
-                - shows - a list of show URIs, URLs or IDs
+        """
+        Add one or more shows to the current user's library.
+
+        :param shows: A list of show IDs, URIs or URLs.
+        :return: The response from the API.
         """
         slist = [self._get_uri("show", s) for s in shows]
         return self._put("me/library", uris=",".join(slist))
 
     def current_user_saved_shows_delete(self, shows=[]):
-        """ Remove one or more shows from the current user's
-            "Your Music" library.
+        """
+        Remove one or more shows from the current user's library.
 
-            Parameters:
-                - shows - a list of show URIs, URLs or IDs
+        :param shows: A list of show IDs, URIs or URLs.
+        :return: The response from the API.
         """
         slist = [self._get_uri("show", s) for s in shows]
         return self._delete("me/library", uris=",".join(slist))
 
     def current_user_saved_shows_contains(self, shows=[]):
-        """ Check if one or more shows is already saved in
-            the current Spotify user’s “Your Music” library.
+        """
+        Check if one or more shows are already saved in the current user's library.
 
-            Parameters:
-                - shows - a list of show URIs, URLs or IDs
+        :param shows: A list of show IDs, URIs or URLs.
+        :return: A list of booleans indicating whether each show is saved.
         """
         slist = [self._get_uri("show", s) for s in shows]
         return self._get("me/library/contains", uris=",".join(slist))
 
     def current_user_followed_artists(self, limit=20, after=None):
-        """ Gets a list of the artists followed by the current authorized user
+        """
+        Get a list of the artists followed by the current authorized user.
 
-            Parameters:
-                - limit - the number of artists to return
-                - after - the last artist ID retrieved from the previous
-                          request
-
+        :param limit: The number of artists to return.
+        :param after: The last artist ID retrieved from the previous request.
+        :return: The list of followed artists.
         """
         return self._get(
             "me/following", type="artist", limit=limit, after=after
         )
 
     def current_user_following_artists(self, ids=None):
-        """ Check if the current user is following certain artists
+        """
+        Check if the current user is following certain artists.
 
-            Returns list of booleans respective to ids
-
-            Parameters:
-                - ids - a list of artist URIs, URLs or IDs
+        :param ids: A list of artist URIs, URLs or IDs.
+        :return: A list of booleans indicating whether each artist is followed.
         """
         ulist = []
         if ids is not None:
@@ -1648,12 +1319,11 @@ class Spotify:
         )
 
     def current_user_following_users(self, ids=None):
-        """ Check if the current user is following certain users
+        """
+        Check if the current user is following certain users.
 
-            Returns list of booleans respective to ids
-
-            Parameters:
-                - ids - a list of user URIs, URLs or IDs
+        :param ids: A list of user URIs, URLs or IDs.
+        :return: A list of booleans indicating whether each user is followed.
         """
         ulist = []
         if ids is not None:
@@ -1665,13 +1335,14 @@ class Spotify:
     def current_user_top_artists(
         self, limit=20, offset=0, time_range="medium_term"
     ):
-        """ Get the current user's top artists
+        """
+        Get the current user's top artists.
 
-            Parameters:
-                - limit - the number of entities to return (max 50)
-                - offset - the index of the first entity to return
-                - time_range - Over what time frame are the affinities computed
-                  Valid-values: short_term, medium_term, long_term
+        :param limit: The number of entities to return. Maximum: 50.
+        :param offset: The index of the first entity to return.
+        :param time_range: Over what time frame are the affinities computed.
+            Valid values: short_term, medium_term, long_term.
+        :return: The list of top artists.
         """
         return self._get(
             "me/top/artists", time_range=time_range, limit=limit, offset=offset
@@ -1680,29 +1351,29 @@ class Spotify:
     def current_user_top_tracks(
         self, limit=20, offset=0, time_range="medium_term"
     ):
-        """ Get the current user's top tracks
+        """
+        Get the current user's top tracks.
 
-            Parameters:
-                - limit - the number of entities to return
-                - offset - the index of the first entity to return
-                - time_range - Over what time frame are the affinities computed
-                  Valid-values: short_term, medium_term, long_term
+        :param limit: The number of entities to return.
+        :param offset: The index of the first entity to return.
+        :param time_range: Over what time frame are the affinities computed.
+            Valid values: short_term, medium_term, long_term.
+        :return: The list of top tracks.
         """
         return self._get(
             "me/top/tracks", time_range=time_range, limit=limit, offset=offset
         )
 
     def current_user_recently_played(self, limit=50, after=None, before=None):
-        """ Get the current user's recently played tracks
+        """
+        Get the current user's recently played tracks.
 
-            Parameters:
-                - limit - the number of entities to return
-                - after - unix timestamp in milliseconds. Returns all items
-                          after (but not including) this cursor position.
-                          Cannot be used if before is specified.
-                - before - unix timestamp in milliseconds. Returns all items
-                           before (but not including) this cursor position.
-                           Cannot be used if after is specified
+        :param limit: The number of entities to return.
+        :param after: Unix timestamp in milliseconds. Returns all items after (but not including)
+            this cursor position. Cannot be used if before is specified.
+        :param before: Unix timestamp in milliseconds. Returns all items before (but not including)
+            this cursor position. Cannot be used if after is specified.
+        :return: The list of recently played tracks.
         """
         return self._get(
             "me/player/recently-played",
@@ -1712,33 +1383,41 @@ class Spotify:
         )
 
     def user_follow_artists(self, ids=[]):
-        """ Follow one or more artists
-            Parameters:
-                - ids - a list of artist IDs
+        """
+        Follow one or more artists.
+
+        :param ids: A list of artist IDs.
+        :return: The response from the API.
         """
         alist = [self._get_uri("artist", a) for a in ids]
         return self._put("me/library", uris=",".join(alist))
 
     def user_follow_users(self, ids=[]):
-        """ Follow one or more users
-            Parameters:
-                - ids - a list of user IDs
+        """
+        Follow one or more users.
+
+        :param ids: A list of user IDs.
+        :return: The response from the API.
         """
         ulist = [self._get_uri("user", a) for a in ids]
         return self._put("me/library", uris=",".join(ulist))
 
     def user_unfollow_artists(self, ids=[]):
-        """ Unfollow one or more artists
-            Parameters:
-                - ids - a list of artist IDs
+        """
+        Unfollow one or more artists.
+
+        :param ids: A list of artist IDs.
+        :return: The response from the API.
         """
         alist = [self._get_uri("artist", a) for a in ids]
         return self._delete("me/library", uris=",".join(alist))
 
     def user_unfollow_users(self, ids=[]):
-        """ Unfollow one or more users
-            Parameters:
-                - ids - a list of user IDs
+        """
+        Unfollow one or more users.
+
+        :param ids: A list of user IDs.
+        :return: The response from the API.
         """
         ulist = [self._get_uri("user", a) for a in ids]
         return self._delete("me/library", uris=",".join(ulist))
@@ -1781,32 +1460,29 @@ class Spotify:
         )
 
     def new_releases(self, country=None, limit=20, offset=0):
-        """ Get a list of new album releases featured in Spotify
+        """
+        Get a list of new album releases featured in Spotify.
 
-            Parameters:
-                - country - An ISO 3166-1 alpha-2 country code.
-
-                - limit - The maximum number of items to return. Default: 20.
-                  Minimum: 1. Maximum: 50
-
-                - offset - The index of the first item to return. Default: 0
-                  (the first object). Use with limit to get the next set of
-                  items.
+        :param country: An ISO 3166-1 alpha-2 country code.
+        :param limit: The number of items to return. Default: 20. Minimum: 1. Maximum: 50.
+        :param offset: The index of the first item to return. Default: 0 (the first
+            item). Use with limit to get the next set of items.
+        :return: The list of new releases.
         """
         return self._get(
             "browse/new-releases", country=country, limit=limit, offset=offset
         )
 
     def category(self, category_id, country=None, locale=None):
-        """ Get info about a category
+        """
+        Get a single category used to tag items in Spotify
+        (on, for example, the Spotify player’s “Browse” tab).
 
-            Parameters:
-                - category_id - The Spotify category ID for the category.
-
-                - country - An ISO 3166-1 alpha-2 country code.
-                - locale - The desired language, consisting of an ISO 639-1 alpha-2
-                  language code and an ISO 3166-1 alpha-2 country code, joined
-                  by an underscore.
+        :param category_id: The Spotify category ID.
+        :param country: An ISO 3166-1 alpha-2 country code.
+        :param locale: The desired language, consisting of an ISO 639-1 language code
+            and an ISO 3166-1 alpha-2 country code, joined by an underscore.
+        :return: The category information.
         """
         return self._get(
             "browse/categories/" + category_id,
@@ -1815,20 +1491,17 @@ class Spotify:
         )
 
     def categories(self, country=None, locale=None, limit=20, offset=0):
-        """ Get a list of categories
+        """
+        Get a list of categories used to tag items in Spotify
+        (on, for example, the Spotify player’s “Browse” tab).
 
-            Parameters:
-                - country - An ISO 3166-1 alpha-2 country code.
-                - locale - The desired language, consisting of an ISO 639-1 alpha-2
-                  language code and an ISO 3166-1 alpha-2 country code, joined
-                  by an underscore.
-
-                - limit - The maximum number of items to return. Default: 20.
-                  Minimum: 1. Maximum: 50
-
-                - offset - The index of the first item to return. Default: 0
-                  (the first object). Use with limit to get the next set of
-                  items.
+        :param country: An ISO 3166-1 alpha-2 country code.
+        :param locale: The desired language, consisting of an ISO 639-1 language code
+            and an ISO 3166-1 alpha-2 country code, joined by an underscore.
+        :param limit: The number of items to return. Default: 20. Minimum: 1. Maximum: 50.
+        :param offset: The index of the first item to return. Default: 0 (the first
+            item). Use with limit to get the next set of items.
+        :return: The list of categories.
         """
         return self._get(
             "browse/categories",
@@ -1990,39 +1663,44 @@ class Spotify:
             return results
 
     def devices(self):
-        """ Get a list of user's available devices.
+        """
+        Get a list of user's available devices.
+
+        :return: The list of available devices.
         """
         return self._get("me/player/devices")
 
     def current_playback(self, market=None, additional_types=None):
-        """ Get information about user's current playback.
+        """
+        Get information about user's current playback.
 
-            Parameters:
-                - market - an ISO 3166-1 alpha-2 country code.
-                - additional_types - `episode` to get podcast track information
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :param additional_types: List of item types to return. Valid types are: track and episode.
+        :return: The current playback information.
         """
         return self._get("me/player", market=market,
                          additional_types=_comma_list(additional_types))
 
     def currently_playing(self, market=None, additional_types=None):
-        """ Get user's currently playing track.
+        """
+        Get user's currently playing track.
 
-            Parameters:
-                - market - an ISO 3166-1 alpha-2 country code.
-                - additional_types - `episode` to get podcast track information
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :param additional_types: List of item types to return. Valid types are: track and episode.
+        :return: The currently playing track information.
         """
         return self._get("me/player/currently-playing", market=market,
                          additional_types=_comma_list(additional_types))
 
     def transfer_playback(self, device_id, force_play=True):
-        """ Transfer playback to another device.
-            Note that the API accepts a list of device ids, but only
-            actually supports one.
+        """
+        Transfer playback to another device.
+        Note that the API accepts a list of device IDs, but only actually supports one.
 
-            Parameters:
-                - device_id - transfer playback to this device
-                - force_play - true: after transfer, play. false:
-                               keep current state.
+        :param device_id: The ID of the device.
+        :param force_play: True: play after the transfer. False: keep the current state.
+            Default: True.
+        :return: The response from the API.
         """
         data = {"device_ids": [device_id], "play": force_play}
         return self._put("me/player", payload=data)
@@ -2030,26 +1708,22 @@ class Spotify:
     def start_playback(
         self, device_id=None, context_uri=None, uris=None, offset=None, position_ms=None
     ):
-        """ Start or resume user's playback.
+        """
+        Start or resume user's playback.
 
-            Provide a `context_uri` to start playback of an album,
-            artist, or playlist.
+        Provide a `context_uri` to start playback of an album, artist, or playlist.
+        Provide a `uris` list to start playback of one or more tracks.
+        Provide `offset` as {"position": <int>} or {"uri": "<track uri>"}
+        to start playback at a particular offset.
 
-            Provide a `uris` list to start playback of one or more
-            tracks.
-
-            Provide `offset` as {"position": <int>} or {"uri": "<track uri>"}
-            to start playback at a particular offset.
-
-            Parameters:
-                - device_id - device target for playback
-                - context_uri - spotify context uri to play
-                - uris - spotify track uris
-                - offset - offset into context by index or track
-                - position_ms - (optional) indicates from what position to start playback.
-                                Must be a positive number. Passing in a position that is
-                                greater than the length of the track will cause the player to
-                                start playing the next song.
+        :param device_id: The ID of the device.
+        :param context_uri: Spotify context URI to play.
+        :param uris: List of Spotify track URIs.
+        :param offset: Offset into context by index or track.
+        :param position_ms: Indicates from what position to start playback.
+            Must be a positive number. Passing in a position that is greater than the length
+            of the track will cause the player to start playing the next song.
+        :return: The response from the API.
         """
         if context_uri is not None and uris is not None:
             _bad_player_argument("start_playback(): specify either context_uri or uris, "
@@ -2072,37 +1746,41 @@ class Spotify:
         )
 
     def pause_playback(self, device_id=None):
-        """ Pause user's playback.
+        """
+        Pause user's playback.
 
-            Parameters:
-                - device_id - device target for playback
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         return self._put(self._append_device_id("me/player/pause", device_id))
 
     def next_track(self, device_id=None):
-        """ Skip user's playback to next track.
+        """
+        Skip user's playback to next track.
 
-            Parameters:
-                - device_id - device target for playback
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         return self._post(self._append_device_id("me/player/next", device_id))
 
     def previous_track(self, device_id=None):
-        """ Skip user's playback to previous track.
+        """
+        Skip user's playback to previous track.
 
-            Parameters:
-                - device_id - device target for playback
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         return self._post(
             self._append_device_id("me/player/previous", device_id)
         )
 
     def seek_track(self, position_ms, device_id=None):
-        """ Seek to position in current track.
+        """
+        Seek to position in current track.
 
-            Parameters:
-                - position_ms - position in milliseconds to seek to
-                - device_id - device target for playback
+        :param position_ms: Position in milliseconds to seek to.
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         if not isinstance(position_ms, int):
             _bad_player_argument("seek_track(): position_ms must be an integer")
@@ -2114,11 +1792,12 @@ class Spotify:
         )
 
     def repeat(self, state, device_id=None):
-        """ Set repeat mode for playback.
+        """
+        Set repeat mode for playback.
 
-            Parameters:
-                - state - `track`, `context`, or `off`
-                - device_id - device target for playback
+        :param state: `track`, `context`, or `off`.
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         if state not in ["track", "context", "off"]:
             _bad_player_argument("repeat(): state must be 'track', 'context' or 'off'")
@@ -2130,11 +1809,12 @@ class Spotify:
         )
 
     def volume(self, volume_percent, device_id=None):
-        """ Set playback volume.
+        """
+        Set playback volume.
 
-            Parameters:
-                - volume_percent - volume between 0 and 100
-                - device_id - device target for playback
+        :param volume_percent: Volume between 0 and 100.
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         if not isinstance(volume_percent, int):
             _bad_player_argument("volume(): volume_percent must be an integer")
@@ -2151,11 +1831,12 @@ class Spotify:
         )
 
     def shuffle(self, state, device_id=None):
-        """ Toggle playback shuffling.
+        """
+        Toggle playback shuffling.
 
-            Parameters:
-                - state - true or false
-                - device_id - device target for playback
+        :param state: A boolean indicating whether to enable or disable shuffling.
+        :param device_id: The ID of the device.
+        :return: The response from the API.
         """
         if not isinstance(state, bool):
             _bad_player_argument("shuffle(): state must be a boolean")
@@ -2168,22 +1849,25 @@ class Spotify:
         )
 
     def queue(self):
-        """ Gets the current user's queue """
+        """
+        Get the current user's queue.
+
+        :return: The current user's queue.
+        """
         return self._get("me/player/queue")
 
     def add_to_queue(self, uri, device_id=None):
-        """ Adds a track or episode to the end of a user's queue
+        """
+        Add a track or episode to the end of a user's queue.
 
-            If device A is currently playing music, and you try to add to the queue
-            and pass in the id for device B, you will get a
-            'Player command failed: Restriction violated' error
-            I therefore recommend leaving device_id as None so that the active device is targeted
+        If device A is currently playing music, and you try to add to the queue
+        and pass in the ID for device B,
+        you will get a 'Player command failed: Restriction violated' error.
+        It is recommended to leave device_id as None so that the active device is targeted.
 
-            :param uri: track or episode URI or URL, or a track ID
-            :param device_id:
-                the id of a Spotify device.
-                If None, then the active device is used.
-
+        :param uri: The track or episode URI or URL, or a track ID.
+        :param device_id: The ID of a Spotify device. If None, the active device is used.
+        :return: The response from the API.
         """
 
         uri = self._get_playlist_item_uri(uri)
@@ -2196,9 +1880,13 @@ class Spotify:
         return self._post(endpoint)
 
     def available_markets(self):
-        """ Get the list of markets where Spotify is available.
-            Returns a list of the countries in which Spotify is available, identified by their
-            ISO 3166-1 alpha-2 country code with additional country codes for special territories.
+        """
+        Get the list of markets where Spotify is available.
+
+        Returns a list of the countries in which Spotify is available, identified by their
+        ISO 3166-1 alpha-2 country code with additional country codes for special territories.
+
+        :return: The list of available markets.
         """
         return self._get("markets")
 
@@ -2254,11 +1942,6 @@ class Spotify:
 
         # TODO change to a ValueError in v3
         raise SpotifyException(400, -1, "Unsupported URL / URI.")
-
-    def _replaced(self, name):
-        """True if a subclass, a mock or a patch (on the instance or the class)
-        replaced the 2.x method ``name``, so internal calls keep using it."""
-        return getattr(getattr(self, name), "__func__", None) is not _ORIGINAL_METHODS[name]
 
     def _get_user_id(self, user):
         """Return a user id that is safe to put in a URL path.
@@ -2348,12 +2031,12 @@ class Spotify:
         return results
 
     def get_audiobook(self, id, market=None):
-        """ Get Spotify catalog information for a single audiobook identified by its unique
-        Spotify ID.
+        """
+        Get Spotify catalog information for a single audiobook identified by its unique Spotify ID.
 
-        Parameters:
-        - id - the Spotify ID for the audiobook
-        - market - an ISO 3166-1 alpha-2 country code.
+        :param id: The Spotify ID for the audiobook.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The audiobook information.
         """
         audiobook_id = self._get_id("audiobook", id)
         endpoint = f"audiobooks/{audiobook_id}"
@@ -2364,11 +2047,12 @@ class Spotify:
         return self._get(endpoint)
 
     def get_audiobooks(self, ids, market=None):
-        """ Get Spotify catalog information for multiple audiobooks based on their Spotify IDs.
+        """
+        Get Spotify catalog information for multiple audiobooks based on their Spotify IDs.
 
-        Parameters:
-        - ids - a list of Spotify IDs for the audiobooks
-        - market - an ISO 3166-1 alpha-2 country code.
+        :param ids: A list of Spotify IDs for the audiobooks.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :return: The audiobooks information.
         """
         audiobook_ids = [self._get_id("audiobook", id) for id in ids]
         endpoint = f"audiobooks?ids={','.join(audiobook_ids)}"
@@ -2379,13 +2063,14 @@ class Spotify:
         return self._get(endpoint)
 
     def get_audiobook_chapters(self, id, market=None, limit=20, offset=0):
-        """ Get Spotify catalog information about an audiobook’s chapters.
+        """
+        Get Spotify catalog information about an audiobook’s chapters.
 
-        Parameters:
-        - id - the Spotify ID for the audiobook
-        - market - an ISO 3166-1 alpha-2 country code.
-        - limit - the maximum number of items to return
-        - offset - the index of the first item to return
+        :param id: The Spotify ID for the audiobook.
+        :param market: An ISO 3166-1 alpha-2 country code.
+        :param limit: The maximum number of items to return.
+        :param offset: The index of the first item to return.
+        :return: The audiobook's chapters information.
         """
         audiobook_id = self._get_id("audiobook", id)
         endpoint = f"audiobooks/{audiobook_id}/chapters?limit={limit}&offset={offset}"
@@ -2394,7 +2079,3 @@ class Spotify:
             endpoint += f'&market={market}'
 
         return self._get(endpoint)
-
-
-# The methods as defined above, saved once so a later class-level patch is detected.
-_ORIGINAL_METHODS = {"me": Spotify.me, "playlist_tracks": Spotify.playlist_tracks}

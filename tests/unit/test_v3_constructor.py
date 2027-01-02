@@ -20,21 +20,6 @@ def _creds():
 
 class ManagerKeywordsTest(unittest.TestCase):
 
-    def test_client_credentials_manager_warns_and_still_works(self):
-        creds = _creds()
-        caught = v3_warnings(Spotify, client_credentials_manager=creds)
-        self.assertEqual(len(caught), 1)
-        self.assertIn("use Spotify(auth_manager=...) instead", str(caught[0].message))
-        self.assertEqual(caught[0].filename, __file__)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", SpotipyV3Warning)
-            self.assertIs(Spotify(client_credentials_manager=creds).auth_manager, creds)
-
-    def test_oauth_manager_warns(self):
-        caught = v3_warnings(Spotify, oauth_manager=_creds())
-        self.assertEqual(len(caught), 1)
-        self.assertIn("Spotify(oauth_manager=...)", str(caught[0].message))
-
     def test_auth_manager_does_not_warn(self):
         self.assertEqual(v3_warnings(Spotify, auth_manager=_creds()), [])
         self.assertEqual(v3_warnings(Spotify, auth="T"), [])

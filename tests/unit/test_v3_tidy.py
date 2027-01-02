@@ -8,7 +8,7 @@ from unittest import mock
 import requests
 
 from spotipy import (MemoryCacheHandler, Spotify, SpotifyOAuth,
-                     SpotifyOauthError, SpotifyPKCE, _deprecation, util)
+                     SpotifyOauthError, SpotifyPKCE, _deprecation)
 
 LOOPBACK = "http://127.0.0.1:8080/callback"
 VALID = {"access_token": "A", "refresh_token": "R", "expires_at": 9999999999,
@@ -110,15 +110,6 @@ class CommaListTest(unittest.TestCase):
             self.sp.current_user_saved_items(u for u in ["spotify:track:a", "spotify:track:b"])
         self.assertEqual(self.call.call_args[0][3]["uris"], "spotify:track:a,spotify:track:b")
 
-    def test_deprecated_add_methods_take_tracks_and_episodes(self):
-        for name in ("user_playlist_add_tracks", "user_playlist_add_episodes"):
-            for uri in ("spotify:track:a", "spotify:episode:a"):
-                with self.subTest(name, uri=uri), \
-                        warnings.catch_warnings(record=True) as caught:
-                    warnings.simplefilter("always")
-                    getattr(self.sp, name)("u", "37i9dQZF1DXcBWIGoYBM5M", [uri])
-                    self.assertEqual(len(caught), 1, [str(w.message) for w in caught])
-
 
 def _response(status, body):
     response = requests.Response()
@@ -197,16 +188,6 @@ class CodeAndRevokedTokenTest(unittest.TestCase):
                         mock.patch.object(manager._session, "post", **outcome), \
                         self.assertRaises(expected):
                     manager.get_token_info(login=False)
-
-    def test_prompt_for_user_token_with_a_manager_of_ones_own(self):
-        class Mine:
-            cache_handler = MemoryCacheHandler(dict(VALID))
-
-            def validate_token(self, token_info):
-                return token_info
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            self.assertEqual(util.prompt_for_user_token(oauth_manager=Mine()), "A")
 
 
 if __name__ == "__main__":

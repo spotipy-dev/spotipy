@@ -13,8 +13,7 @@ import warnings
 from spotipy import _deprecation
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.exceptions import SpotifyStateError, SpotipyV3Warning
-from spotipy.oauth2 import (SpotifyImplicitGrant, SpotifyOAuth, SpotifyPKCE,
-                            _ignores_login_state)
+from spotipy.oauth2 import SpotifyOAuth, SpotifyPKCE, _ignores_login_state
 
 try:
     from test_oauth_state import (REDIRECT, FakeServer, _managers, _query,
@@ -232,25 +231,7 @@ class PatchedInstanceTest(QuietWarningsTestCase):
 class RequiredStateParameterTest(QuietWarningsTestCase):
     """N2: 2.26 passed ``None`` to these overrides; they must not lose it."""
 
-    def test_implicit_grant_get_auth_response_without_state(self):
-        class Implicit(SpotifyImplicitGrant):
-            def get_authorize_url(self, state):
-                self.seen = state
-                return SpotifyImplicitGrant.get_authorize_url(self, state)
-
-        manager = Implicit("id", REDIRECT, cache_handler=MemoryCacheHandler())
-        fragment = "#access_token=T&token_type=Bearer&expires_in=3600"
-        with mock.patch("spotipy.oauth2.webbrowser.open"), \
-                mock.patch.object(SpotifyImplicitGrant, "_get_user_input",
-                                  return_value=REDIRECT + fragment):
-            token = manager.get_auth_response()
-        self.assertEqual(token["access_token"], "T")
-        self.assertIsNone(manager.seen)
-
     def test_direct_open_auth_url_without_state(self):
-        def implicit(cls):
-            return cls("id", REDIRECT, cache_handler=MemoryCacheHandler())
-
         def named_state(self, state):
             self.seen = state
             return "https://example.com/authorize"
@@ -259,15 +240,14 @@ class RequiredStateParameterTest(QuietWarningsTestCase):
             self.seen = s
             return "https://example.com/authorize"
 
-        for base, make in ((SpotifyImplicitGrant, implicit), (SpotifyPKCE, _instance)):
-            for method in (named_state, other_name):
-                with self.subTest(base.__name__, override=method.__name__):
-                    cls = type("Required", (base,), {"get_authorize_url": method})
-                    manager = make(cls)
-                    with mock.patch("spotipy.oauth2.webbrowser.open") as browser:
-                        manager._open_auth_url()
-                    self.assertIsNone(manager.seen)
-                    browser.assert_called_once_with("https://example.com/authorize")
+        for method in (named_state, other_name):
+            with self.subTest(override=method.__name__):
+                cls = type("Required", (SpotifyPKCE,), {"get_authorize_url": method})
+                manager = _instance(cls)
+                with mock.patch("spotipy.oauth2.webbrowser.open") as browser:
+                    manager._open_auth_url()
+                self.assertIsNone(manager.seen)
+                browser.assert_called_once_with("https://example.com/authorize")
 
 
 class OtherParameterTest(QuietWarningsTestCase):

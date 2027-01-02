@@ -200,8 +200,8 @@ The following handlers are available and defined in the URL above.
   - ``MemoryCacheHandler``
   - ``DjangoSessionCacheHandler``
   - ``FlaskSessionCacheHandler``
-  - ``RedisCacheHandler``
-  - ``MemcacheCacheHandler``: install with dependency using ``pip install "spotipy[pymemcache]"``
+  - ``RedisCacheHandler``: install with dependency using ``pip install "spotipy[redis]"``
+  - ``MemcacheCacheHandler``: install with dependency using ``pip install "spotipy[memcache]"``
 
 Feel free to contribute new cache handlers to the repo.
 

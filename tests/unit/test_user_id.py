@@ -15,12 +15,8 @@ def _client():
 def _calls(sp, user):
     """Call every method that puts a user id in the path; return the URLs built."""
     sp.user(user)
-    sp.user_playlist(user)
     sp.user_playlists(user)
     sp.user_playlist_create(user, "name")
-    sp.user_playlist_remove_specific_occurrences_of_tracks(
-        user, "3cEYpjA9oz9GiPac4AsH4n", []
-    )
     return [c.args[1] for c in sp._internal_call.call_args_list]
 
 
@@ -36,10 +32,8 @@ class UserIdPathTests(unittest.TestCase):
                 urls,
                 [
                     f"users/{user}",
-                    f"users/{user}/starred",
                     f"users/{user}/playlists",
                     f"users/{user}/playlists",
-                    f"users/{user}/playlists/3cEYpjA9oz9GiPac4AsH4n/tracks",
                 ],
             )
 
@@ -65,13 +59,9 @@ class UserIdPathTests(unittest.TestCase):
         for user in ("", ".", ".."):
             for name, call in (
                 ("user", lambda sp, u: sp.user(u)),
-                ("user_playlist", lambda sp, u: sp.user_playlist(u)),
                 ("user_playlists", lambda sp, u: sp.user_playlists(u)),
                 ("user_playlist_create",
                  lambda sp, u: sp.user_playlist_create(u, "name")),
-                ("user_playlist_remove_specific_occurrences_of_tracks",
-                 lambda sp, u: sp.user_playlist_remove_specific_occurrences_of_tracks(
-                     u, "3cEYpjA9oz9GiPac4AsH4n", [])),
             ):
                 with self.subTest(user=user, method=name):
                     sp = _client()
@@ -79,10 +69,3 @@ class UserIdPathTests(unittest.TestCase):
                         call(sp, user)
                     self.assertEqual(cm.exception.http_status, 400)
                     sp._internal_call.assert_not_called()
-
-    def test_user_playlist_with_playlist_id_does_not_use_user(self):
-        sp = _client()
-        sp.user_playlist("..", "3cEYpjA9oz9GiPac4AsH4n")
-        self.assertEqual(
-            sp._internal_call.call_args.args[1], "playlists/3cEYpjA9oz9GiPac4AsH4n"
-        )

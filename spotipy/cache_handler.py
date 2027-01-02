@@ -1,11 +1,4 @@
-__all__ = [
-    'CacheHandler',
-    'CacheFileHandler',
-    'DjangoSessionCacheHandler',
-    'FlaskSessionCacheHandler',
-    'MemoryCacheHandler',
-    'RedisCacheHandler',
-    'MemcacheCacheHandler']
+from __future__ import annotations
 
 import errno
 import json
@@ -14,11 +7,25 @@ import os
 import stat
 import tempfile
 import time
-
-from redis import RedisError
+from abc import ABC, abstractmethod
+from json import JSONEncoder
+from typing import TYPE_CHECKING, TypedDict
 
 from spotipy import _deprecation
 from spotipy.util import CLIENT_CREDS_ENV_VARS
+
+if TYPE_CHECKING:
+    import redis.client
+
+__all__ = [
+    "CacheHandler",
+    "CacheFileHandler",
+    "DjangoSessionCacheHandler",
+    "FlaskSessionCacheHandler",
+    "MemoryCacheHandler",
+    "RedisCacheHandler",
+    "MemcacheCacheHandler",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -127,33 +134,41 @@ def _write_in_place(path, data):
         os.fsync(f.fileno())
 
 
-class CacheHandler():
+class _TokenInfoRequired(TypedDict):
+    access_token: str
+    token_type: str
+    expires_in: int
+    expires_at: int
+
+
+class TokenInfo(_TokenInfoRequired, total=False):
+    """A token_info dict: Spotify's token response plus ``expires_at``.
+
+    ``scope`` and ``refresh_token`` may be missing (client-credentials tokens
+    have no refresh token). ``total=False`` makes them NotRequired without
+    needing typing_extensions on Python 3.10.
+    """
+    scope: str
+    refresh_token: str
+
+
+class CacheHandler(ABC):
     """
     An abstraction layer for handling the caching and retrieval of
     authorization tokens.
 
-    Custom extensions of this class must implement get_cached_token
-    and save_token_to_cache methods with the same input and output
-    structure as the CacheHandler class.
+    Subclasses must implement get_cached_token and save_token_to_cache with
+    the same input and output structure as this class. delete_cached_token
+    has a default that does nothing; override it to remove the stored token.
     """
 
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-        missing = [name for name in ("get_cached_token", "save_token_to_cache")
-                   if getattr(cls, name) is getattr(CacheHandler, name)]
-        if missing:
-            _deprecation.warn(
-                f"CacheHandler subclass {cls.__qualname__} does not implement "
-                f"{' and '.join(missing)}. spotipy 3.0 makes CacheHandler an abstract "
-                "base class, so this class can't be instantiated there; implement both "
-                "get_cached_token and save_token_to_cache.")
-
-    def get_cached_token(self):
+    @abstractmethod
+    def get_cached_token(self) -> TokenInfo | None:
         """
         Get and return a token_info dictionary object.
+
+        :return: A token_info dictionary object or None if no token is cached.
         """
-        # return token_info
-        raise NotImplementedError()
 
     def _warn_write_refused(self, refused):
         # Once per handler, so a read-only mount doesn't warn on every refresh.
@@ -163,43 +178,54 @@ class CacheHandler():
         logger.warning(f"Not updating token cache {self.cache_path}: {refused}. "
                        f"Pass the real file you own as cache_path.")
 
-    def save_token_to_cache(self, token_info):
+    @abstractmethod
+    def save_token_to_cache(self, token_info: TokenInfo) -> None:
         """
-        Save a token_info dictionary object to the cache and return None.
+        Save a token_info dictionary object to the cache.
+
+        :param token_info: A token_info dictionary object to be cached.
         """
-        raise NotImplementedError()
+
+    def delete_cached_token(self):
+        """
+        Remove the cached token_info and return None. The default does nothing.
+        """
 
 
 class CacheFileHandler(CacheHandler):
     """
-    Handles reading and writing cached Spotify authorization tokens
-    as json files on disk.
+    Read and write cached Spotify authorization tokens as json files on disk.
     """
 
-    def __init__(self,
-                 cache_path=None,
-                 username=None,
-                 encoder_cls=None):
+    def __init__(
+        self,
+        cache_path: str | None = None,
+        username: str | None = None,
+        encoder_cls: type[JSONEncoder] | None = None,
+    ) -> None:
         """
-        Parameters:
-             * cache_path: May be supplied, will otherwise be generated
-                           (takes precedence over `username`)
-             * username: May be supplied or set as environment variable
-                         (will set `cache_path` to `.cache-{username}`)
-             * encoder_cls: May be supplied as a means of overwriting the
-                        default serializer used for writing tokens to disk
+        Initialize CacheFileHandler instance.
+
+        :param cache_path: (Optional) Path to cache. (Will override 'username')
+        :param username: (Optional) Client username. (Can also be supplied via env var.)
+        :param encoder_cls: (Optional) JSON encoder class to override default.
         """
         self.encoder_cls = encoder_cls
         if cache_path:
             self.cache_path = cache_path
         else:
             cache_path = ".cache"
-            username = (username or os.getenv(CLIENT_CREDS_ENV_VARS["client_username"]))
+            username = username or os.getenv(CLIENT_CREDS_ENV_VARS["client_username"])
             if username:
                 cache_path += "-" + str(username)
             self.cache_path = cache_path
 
-    def get_cached_token(self):
+    def get_cached_token(self) -> TokenInfo | None:
+        """
+        Get cached token from file.
+
+        :return: A token_info dictionary object or None if no token is cached.
+        """
         if os.path.islink(self.cache_path):
             logger.warning(f"Token cache {self.cache_path} is a symlink; this will "
                            f"be refused in spotipy 3.0. Pass the real file as "
@@ -227,7 +253,12 @@ class CacheFileHandler(CacheHandler):
             logger.warning(f"Couldn't decode JSON from cache at: {self.cache_path}")
             return None
 
-    def save_token_to_cache(self, token_info):
+    def save_token_to_cache(self, token_info: TokenInfo) -> None:
+        """
+        Save token cache to file.
+
+        :param token_info: A token_info dictionary object to be cached.
+        """
         data = json.dumps(token_info, cls=self.encoder_cls)
         directory = os.path.dirname(os.path.abspath(self.cache_path))
         try:
@@ -271,22 +302,31 @@ class CacheFileHandler(CacheHandler):
 
 class MemoryCacheHandler(CacheHandler):
     """
-    A cache handler that simply stores the token info in memory as an
-    instance attribute of this class. The token info will be lost when this
-    instance is freed.
+    Cache handler that stores the token non-persistently as an instance attribute.
     """
 
-    def __init__(self, token_info=None):
+    def __init__(self, token_info: TokenInfo | None = None) -> None:
         """
-        Parameters:
-            * token_info: The token info to store in memory. Can be None.
+        Initialize MemoryCacheHandler instance.
+
+        :param token_info: Optional initial cached token.
         """
         self.token_info = token_info
 
-    def get_cached_token(self):
+    def get_cached_token(self) -> TokenInfo | None:
+        """
+        Retrieve the cached token from the instance.
+
+        :return: A token_info dictionary object or None if no token is cached.
+        """
         return self.token_info
 
-    def save_token_to_cache(self, token_info):
+    def save_token_to_cache(self, token_info: TokenInfo) -> None:
+        """
+        Cache the token in this instance.
+
+        :param token_info: A token_info dictionary object to be cached.
+        """
         self.token_info = token_info
 
 
@@ -300,16 +340,16 @@ class DjangoSessionCacheHandler(CacheHandler):
 
     def __init__(self, request):
         """
-        Parameters:
-            * request: HttpRequest object provided by Django for every
-            incoming request
+        Initialize DjangoSessionCacheHandler instance.
+
+        :param request: HttpRequest object provided by Django for every incoming request.
         """
         self.request = request
 
     def get_cached_token(self):
         token_info = None
         try:
-            token_info = self.request.session['token_info']
+            token_info = self.request.session["token_info"]
         except KeyError:
             logger.debug("Token not found in the session")
 
@@ -317,7 +357,7 @@ class DjangoSessionCacheHandler(CacheHandler):
 
     def save_token_to_cache(self, token_info):
         try:
-            self.request.session['token_info'] = token_info
+            self.request.session["token_info"] = token_info
         except Exception as e:
             logger.warning(f"Error saving token to cache: {e}")
 
@@ -325,7 +365,7 @@ class DjangoSessionCacheHandler(CacheHandler):
 class FlaskSessionCacheHandler(CacheHandler):
     """
     A cache handler that stores the token info in the session framework
-    provided by flask.
+    provided by Flask.
     """
 
     def __init__(self, session):
@@ -349,25 +389,37 @@ class FlaskSessionCacheHandler(CacheHandler):
 
 class RedisCacheHandler(CacheHandler):
     """
-    A cache handler that stores the token info in the Redis.
+    A cache handler that stores the token info in Redis.
     """
 
-    def __init__(self, redis, key=None):
+    def __init__(self, redis: redis.client.Redis, key: str | None = None) -> None:
         """
-        Parameters:
-            * redis: Redis object provided by redis-py library
-            (https://github.com/redis/redis-py)
-            * key: May be supplied, will otherwise be generated
-                   (takes precedence over `token_info`)
+        Initialize RedisCacheHandler instance.
+
+        :param redis: The Redis object to function as the cache.
+        :param key: (Optional) The key used to store the token in the cache.
         """
+        try:
+            from redis import RedisError  # noqa: F401
+        except ImportError as e:
+            raise ImportError('RedisCacheHandler needs the redis package: '
+                              'pip install "spotipy[redis]"') from e
         self.redis = redis
         if not key:
             _deprecation.warn(_LEGACY_KEY_WARNING.format(cls="RedisCacheHandler"))
-        self.key = key if key else 'token_info'
+        self.key = key or "token_info"
 
-    def get_cached_token(self):
+    def get_cached_token(self) -> TokenInfo | None:
+        """
+        Fetch cached token from Redis.
+
+        :return: A token_info dictionary object or None if no token is cached.
+        """
+        from redis import RedisError
+
         try:
             token_info = self.redis.get(self.key)
+            # An empty value is a cache miss, as in 2.x.
             if token_info:
                 return json.loads(token_info)
         except (RedisError, ValueError) as e:
@@ -378,7 +430,14 @@ class RedisCacheHandler(CacheHandler):
 
         return None
 
-    def save_token_to_cache(self, token_info):
+    def save_token_to_cache(self, token_info: TokenInfo) -> None:
+        """
+        Cache token in Redis.
+
+        :param token_info: A token_info dictionary object to be cached.
+        """
+        from redis import RedisError
+
         try:
             self.redis.set(self.key, json.dumps(token_info))
         except RedisError as e:
@@ -386,24 +445,25 @@ class RedisCacheHandler(CacheHandler):
 
 
 class MemcacheCacheHandler(CacheHandler):
-    """A Cache handler that stores the token info in Memcache using the pymemcache client
+    """
+    A cache handler that stores the token info in Memcache using the pymemcache client.
     """
 
     def __init__(self, memcache, key=None) -> None:
         """
-        Parameters:
-            * memcache: memcache client object provided by pymemcache
-            (https://pymemcache.readthedocs.io/en/latest/getting_started.html)
-            * key: May be supplied, will otherwise be generated
-                   (takes precedence over `token_info`)
+        Initialize MemcacheCacheHandler instance.
+
+        :param memcache: Memcache client object provided by pymemcache.
+        :param key: (Optional) The key used to store the token in the cache.
         """
         self.memcache = memcache
         if not key:
             _deprecation.warn(_LEGACY_KEY_WARNING.format(cls="MemcacheCacheHandler"))
-        self.key = key if key else 'token_info'
+        self.key = key or "token_info"
 
     def get_cached_token(self):
         from pymemcache import MemcacheError
+
         try:
             token_info = self.memcache.get(self.key)
             if token_info:
@@ -416,6 +476,7 @@ class MemcacheCacheHandler(CacheHandler):
 
     def save_token_to_cache(self, token_info):
         from pymemcache import MemcacheError
+
         try:
             self.memcache.set(self.key, json.dumps(token_info))
         except MemcacheError as e:

@@ -146,7 +146,7 @@ What changes in 3.0
      - pass the real path as ``cache_path``, or fix the file's owner
    * - ``redis`` becomes an optional extra
      - (no warning: anyone using ``RedisCacheHandler`` already has it)
-     - ``pip install spotipy[redis]``
+     - ``pip install "spotipy[redis]"``
    * - ``get_access_token()`` returns the token string, not the dict (``as_dict``
        is removed)
      - called without ``as_dict``, or with ``as_dict=True``

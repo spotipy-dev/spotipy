@@ -6,14 +6,11 @@ import socket
 import time
 import unittest
 import unittest.mock as mock
-import warnings
-import webbrowser
 
-from spotipy import SpotipyV3Warning
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.exceptions import SpotifyOauthError
-from spotipy.oauth2 import (DEFAULT_REDIRECT_URI, RequestHandler,
-                            SpotifyImplicitGrant, SpotifyOAuth, SpotifyPKCE)
+from spotipy.oauth2 import (DEFAULT_REDIRECT_URI, RequestHandler, SpotifyOAuth,
+                            SpotifyPKCE)
 
 
 def _oauth(**kwargs):
@@ -53,13 +50,6 @@ class DefaultRedirectUriTest(unittest.TestCase):
         for make in (_oauth, _pkce):
             with self.subTest(make.__name__):
                 self.assertEqual(make().redirect_uri, "")  # 2.26: kept as is
-
-    def test_implicit_grant_still_requires_one(self):
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            with self.assertRaises(SpotifyOauthError):
-                SpotifyImplicitGrant("id", cache_handler=MemoryCacheHandler())
-        self.assertTrue([w for w in caught if issubclass(w.category, SpotipyV3Warning)])
 
 
 REDIRECT = "http://127.0.0.1:8080/callback"
@@ -225,17 +215,6 @@ class LocalLoginTest(unittest.TestCase):
                 server = Interrupted([])
                 with self.assertRaises(KeyboardInterrupt):
                     self.run_login(manager, server)  # run_login asserts server.closed
-
-    def test_implicit_grant_log_lines_mask_the_state(self):
-        with self.assertWarns(SpotipyV3Warning):
-            manager = SpotifyImplicitGrant("id", "http://127.0.0.1:8080/callback",
-                                           state="SECRETSTATE",
-                                           cache_handler=MemoryCacheHandler())
-        for opener in (mock.Mock(), mock.Mock(side_effect=webbrowser.Error)):
-            with mock.patch("spotipy.oauth2.webbrowser.open", opener), \
-                    self.assertLogs("spotipy.oauth2", level="INFO") as logs:
-                manager._open_auth_url("SECRETSTATE")
-            self.assertNotIn("SECRETSTATE", "\n".join(logs.output))
 
     def test_other_os_errors_are_unchanged(self):
         denied = OSError(errno.EACCES, "Permission denied")

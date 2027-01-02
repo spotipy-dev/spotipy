@@ -23,21 +23,24 @@ def v3_warnings(func, *args, **kwargs):
 
 class CacheHandlerSubclassTest(unittest.TestCase):
 
-    def test_subclass_missing_a_method_warns_at_class_creation(self):
-        lines = []
+    def test_subclass_missing_a_method_cannot_be_instantiated(self):
+        class OnlyReads(CacheHandler):
+            def get_cached_token(self):
+                return None
+        with self.assertRaises(TypeError) as ctx:
+            OnlyReads()
+        self.assertIn("save_token_to_cache", str(ctx.exception))
 
-        def define():
-            lines.append(sys._getframe().f_lineno + 1)
+    def test_delete_cached_token_has_a_default(self):
+        class Complete(CacheHandler):
+            def get_cached_token(self):
+                return {"access_token": "A"}
 
-            class OnlyReads(CacheHandler):
-                def get_cached_token(self):
-                    return None
-        caught = v3_warnings(define)
-        self.assertEqual(len(caught), 1)
-        self.assertIn("OnlyReads does not implement save_token_to_cache",
-                      str(caught[0].message))
-        self.assertEqual(caught[0].filename, __file__)
-        self.assertEqual(caught[0].lineno, lines[0] + 1)
+            def save_token_to_cache(self, token_info):
+                raise AssertionError("delete must not write")
+        handler = Complete()
+        self.assertIsNone(handler.delete_cached_token())
+        self.assertEqual(handler.get_cached_token(), {"access_token": "A"})
 
     def test_complete_subclass_does_not_warn(self):
         def define():

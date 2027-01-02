@@ -46,7 +46,13 @@ class SpotifyRateLimitError(SpotifyException):
 
 
 class SpotifyOauthError(SpotifyBaseException):
-    """ Error during Auth Code or Implicit Grant flow """
+    """
+    Exception raised for errors during Auth Code or Implicit Grant flow.
+
+    :param message: The error message.
+    :param error: (Optional) The specific error code.
+    :param error_description: (Optional) A description of the error.
+    """
 
     def __init__(self, message, error=None, error_description=None, *args, **kwargs):
         self.error = error
@@ -60,7 +66,15 @@ SpotifyOAuthError = SpotifyOauthError
 
 
 class SpotifyStateError(SpotifyOauthError):
-    """ The state sent and state received were different """
+    """
+    Exception raised when the state sent and state received are different.
+
+    :param local_state: The state sent.
+    :param remote_state: The state received.
+    :param message: (Optional) The error message.
+    :param error: (Optional) The specific error code.
+    :param error_description: (Optional) A description of the error.
+    """
 
     def __init__(self, local_state=None, remote_state=None, message=None,
                  error=None, error_description=None, *args, **kwargs):

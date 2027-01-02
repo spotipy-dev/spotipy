@@ -1,6 +1,9 @@
 """P1 "Done when": every 2.27 table row raises under an error filter for
 SpotipyV3Warning, and normal 2.x usage raises nothing at all.
 
+On the 3.0 line, a row leaves this table when 3.0 removes what it warned about
+(those removals are pinned in test_v3_removals.py).
+
 Two table rows are deliberately NOT SpotipyV3Warnings (ruled earlier, pinned below):
 - `redis` becoming an optional extra is changelog-only: RedisCacheHandler(r, key="k")
   raises no warning.
@@ -21,12 +24,10 @@ import requests
 import urllib3
 
 import spotipy
-from spotipy import Spotify, SpotipyV3Warning, _deprecation, util
-from spotipy.cache_handler import (CacheFileHandler, CacheHandler,
-                                   MemcacheCacheHandler, MemoryCacheHandler,
-                                   RedisCacheHandler)
-from spotipy.oauth2 import (SpotifyClientCredentials, SpotifyImplicitGrant,
-                            SpotifyOAuth, SpotifyPKCE)
+from spotipy import Spotify, SpotipyV3Warning, _deprecation
+from spotipy.cache_handler import (CacheFileHandler, MemcacheCacheHandler,
+                                   MemoryCacheHandler, RedisCacheHandler)
+from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyPKCE
 from spotipy.util import Retry
 
 try:
@@ -53,12 +54,6 @@ def _token_session():
     return session
 
 
-def _incomplete_cache_handler():
-    class OnlyReads(CacheHandler):
-        def get_cached_token(self):
-            return None
-
-
 def _cc_default_file_cache():
     creds = SpotifyClientCredentials("id", "secret", requests_session=_token_session())
     creds.get_access_token(as_dict=False)
@@ -80,38 +75,10 @@ def _long_retry_after():
 def rows(sp):
     """One trigger per row of the spec's 2.27 table that has a warning."""
     return {
-        "client_credentials_manager=": lambda: Spotify(
-            client_credentials_manager=SpotifyClientCredentials("i", "s", cache_handler=_mem())),
-        "oauth_manager=": lambda: Spotify(oauth_manager=SpotifyClientCredentials(
-            "i", "s", cache_handler=_mem())),
         "artist_albums(country=)": lambda: sp.artist_albums(A, country="JP"),
         "artist_top_tracks(country=)": lambda: sp.artist_top_tracks(A, country="JP"),
         "artist_albums(album_type=)": lambda: sp.artist_albums(A, album_type="single"),
-        "playlist_tracks": lambda: sp.playlist_tracks(P),
-        "user_playlist": lambda: sp.user_playlist("u", P),
-        "user_playlist_tracks": lambda: sp.user_playlist_tracks("u", P),
-        "user_playlist_change_details": lambda: sp.user_playlist_change_details("u", P, "n"),
-        "user_playlist_unfollow": lambda: sp.user_playlist_unfollow("u", P),
-        "user_playlist_add_tracks": lambda: sp.user_playlist_add_tracks("u", P, [T]),
-        "user_playlist_add_episodes": lambda: sp.user_playlist_add_episodes("u", P, [T]),
-        "user_playlist_replace_tracks": lambda: sp.user_playlist_replace_tracks("u", P, [T]),
-        "user_playlist_reorder_tracks": lambda: sp.user_playlist_reorder_tracks("u", P, 0, 1),
-        "user_playlist_remove_all_occurrences_of_tracks":
-            lambda: sp.user_playlist_remove_all_occurrences_of_tracks("u", P, [T]),
-        "user_playlist_follow_playlist": lambda: sp.user_playlist_follow_playlist("u", P),
-        "user_playlist_is_following": lambda: sp.user_playlist_is_following("u", P, ["u"]),
         "user_playlist_create": lambda: sp.user_playlist_create("u", "n"),
-        "user_playlist(user) without an ID": lambda: sp.user_playlist("u"),
-        "user_playlist_remove_specific_occurrences_of_tracks":
-            lambda: sp.user_playlist_remove_specific_occurrences_of_tracks(
-                "u", P, [{"uri": T, "positions": [0]}]),
-        "SpotifyImplicitGrant": lambda: SpotifyImplicitGrant("i", LOOPBACK, cache_handler=_mem()),
-        "util.prompt_for_user_token": lambda: util.prompt_for_user_token(
-            oauth_manager=SpotifyOAuth("i", "s", LOOPBACK, cache_handler=_mem())),
-        "get_cached_token()": lambda: SpotifyOAuth(
-            "i", "s", LOOPBACK, cache_handler=_mem()).get_cached_token(),
-        "_save_token_info()": lambda: SpotifyPKCE(
-            "i", LOOPBACK, cache_handler=_mem())._save_token_info(dict(TOKEN)),
         "localhost redirect URI": lambda: SpotifyOAuth(
             "i", "s", "http://localhost:8080/callback", cache_handler=_mem()),
         "non-loopback http redirect URI": lambda: SpotifyPKCE(
@@ -124,7 +91,6 @@ def rows(sp):
         "repeat() bad argument": lambda: sp.repeat("all"),
         "shuffle() bad argument": lambda: sp.shuffle("yes"),
         "start_playback() bad arguments": lambda: sp.start_playback(context_uri="x", uris=["y"]),
-        "CacheHandler subclass missing a method": _incomplete_cache_handler,
         "RedisCacheHandler without key=": lambda: RedisCacheHandler(mock.Mock()),
         "MemcacheCacheHandler without key=": lambda: MemcacheCacheHandler(mock.Mock()),
         "code ignored for a cached token": lambda: SpotifyOAuth(
@@ -139,32 +105,10 @@ def rows(sp):
 
 # Per row: what the message must name besides "3.0" (the replacement, where there is one).
 PHRASES = {
-    "client_credentials_manager=": ("auth_manager=",),
-    "oauth_manager=": ("auth_manager=",),
     "artist_albums(country=)": ("market=",),
     "artist_top_tracks(country=)": ("market=",),
     "artist_albums(album_type=)": ("include_groups=",),
-    "playlist_tracks": ("playlist_items(",),
-    "user_playlist": ("playlist(playlist_id)",),
-    "user_playlist_tracks": ("playlist_items(",),
-    "user_playlist_change_details": ("playlist_change_details(",),
-    "user_playlist_unfollow": ("current_user_unfollow_playlist(",),
-    "user_playlist_add_tracks": ("playlist_add_items(",),
-    "user_playlist_add_episodes": ("playlist_add_items(",),
-    "user_playlist_replace_tracks": ("playlist_replace_items(",),
-    "user_playlist_reorder_tracks": ("playlist_reorder_items(",),
-    "user_playlist_remove_all_occurrences_of_tracks":
-        ("playlist_remove_all_occurrences_of_items(",),
-    "user_playlist_follow_playlist": ("current_user_follow_playlist(",),
-    "user_playlist_is_following": ("current_user_saved_items([playlist_uri])",),
     "user_playlist_create": ("current_user_playlist_create(",),
-    "user_playlist(user) without an ID": ("playlist(playlist_id)",),
-    "user_playlist_remove_specific_occurrences_of_tracks":
-        ("playlist_remove_all_occurrences_of_items(", "every copy"),
-    "SpotifyImplicitGrant": ("SpotifyPKCE",),
-    "util.prompt_for_user_token": ("auth_manager=SpotifyOAuth(username=",),
-    "get_cached_token()": ("get_token_info(login=False)",),
-    "_save_token_info()": ("cache_handler.save_token_to_cache(",),
     "localhost redirect URI": ("127.0.0.1",),
     "non-loopback http redirect URI": ("https://",),
     "client credentials cache file": ("in memory", "cache_handler="),
@@ -175,7 +119,6 @@ PHRASES = {
     "repeat() bad argument": ("ValueError",),
     "shuffle() bad argument": ("ValueError",),
     "start_playback() bad arguments": ("ValueError",),
-    "CacheHandler subclass missing a method": ("abstract base class", "save_token_to_cache"),
     "RedisCacheHandler without key=": ("key=",),
     "MemcacheCacheHandler without key=": ("key=",),
     "code ignored for a cached token": ("check_cache=False", "someone else"),
@@ -203,7 +146,7 @@ class DoneWhenTest(unittest.TestCase):
 
     def test_every_row_raises_spotipy_v3_warning(self):
         table = rows(self.sp)
-        self.assertEqual(len(table), 42)
+        self.assertEqual(len(table), 21)
         for name, trigger in table.items():
             with self.subTest(name):
                 _deprecation._warned_keys.clear()
