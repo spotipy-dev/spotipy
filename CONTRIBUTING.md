@@ -20,7 +20,7 @@ $env:SPOTIPY_REDIRECT_URI="http://127.0.0.1:8080"
 
 ### Branch Overview
 
-All work goes to `master`. The v3 roadmap will be linked here when it is announced.
+Open your PR against `main`, where 3.0 is being built. We copy important fixes to `2.x` ourselves, so one PR is enough. If the bug only exists in 2.x, open your PR against `2.x`.
 
 ### Create virtual environment, install dependencies, run tests
 

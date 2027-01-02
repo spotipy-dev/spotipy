@@ -2,7 +2,7 @@ name: Integration tests
 
 on:
   push:
-    branches: [master]
+    branches: [main, 2.x, master]
   pull_request:
 
 # Spotify's quota for Personal-tier apps is shared per developer account, so each

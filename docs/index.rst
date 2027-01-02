@@ -25,7 +25,7 @@ Install or upgrade *Spotipy* with::
 
 You can also obtain the source code from the `Spotipy GitHub repository <https://github.com/spotipy-dev/spotipy>`_.
 
-spotipy 3.0 is coming. Version 2.27 warns about everything that changes; pin
+spotipy 3.0 is coming. Version 2.27 warns about almost everything that changes; pin
 ``spotipy<3`` to stay on 2.x.
 
 .. toctree::

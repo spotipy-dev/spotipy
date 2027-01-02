@@ -15,7 +15,7 @@ Run your code with warnings shown: every `SpotipyV3Warning` names what to use in
 - `get_token_info()` on `SpotifyClientCredentials`, `SpotifyOAuth` and `SpotifyPKCE`: returns the token dict. In 3.0, `get_access_token()` returns only the token string.
 - `SpotifyOAuthError`, the same class as `SpotifyOauthError`, spelled like `SpotifyOAuth`. Both names keep working.
 - Docs: "Endpoints and app tiers", listing which methods Spotify refuses on Personal-tier apps (tested live) and which fields newer Personal apps don't receive.
-- `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
+- `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for almost everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
 - A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
 - `SpotifyOAuth` and `SpotifyPKCE` default to the redirect URI `http://127.0.0.1:8080/callback` when neither `redirect_uri=` nor `SPOTIPY_REDIRECT_URI` is set (before, this raised). An empty `SPOTIPY_REDIRECT_URI` is not replaced by the default.
 - Before a login opens the browser, spotipy prints the exact redirect URI to stderr and where to register it. If the port is busy, the error says how to pick another (keeping your path, and never a port above 65535).

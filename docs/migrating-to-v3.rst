@@ -1,8 +1,8 @@
 Migrating to spotipy 3.0
 ========================
 
-spotipy 3.0 is coming. Version 2.27 removes nothing: it warns about everything
-that changes or is removed in 3.0, and each warning names what to use instead.
+spotipy 3.0 is coming. Version 2.27 removes nothing: it warns about almost
+everything that changes or is removed in 3.0, and each warning names what to use instead.
 
 - The warnings are ``spotipy.SpotipyV3Warning``, a ``FutureWarning``, so Python
   shows them by default. Each one points at the line of your code that
