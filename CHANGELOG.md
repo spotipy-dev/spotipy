@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 While this is unreleased, please only add v3 features here.
 Rebasing master onto v3 doesn't require a changelog update.
+- Set token cache file permissions to `0o600` in `CacheFileHandler.save_token_to_cache` (CVE-2025-27154).
 
 ### Added
 
