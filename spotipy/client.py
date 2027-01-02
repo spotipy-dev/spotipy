@@ -540,7 +540,7 @@ class Spotify:
 
         trid = self._get_id("album", album_id)
         return self._get(
-            "albums/" + trid + "/tracks/", limit=limit, offset=offset, market=market
+            "albums/" + trid + "/tracks", limit=limit, offset=offset, market=market
         )
 
     def albums(self, albums, market=None):
@@ -603,7 +603,7 @@ class Spotify:
 
         trid = self._get_id("show", show_id)
         return self._get(
-            "shows/" + trid + "/episodes/", limit=limit, offset=offset, market=market
+            "shows/" + trid + "/episodes", limit=limit, offset=offset, market=market
         )
 
     def episode(self, episode_id, market=None):
@@ -1414,14 +1414,14 @@ class Spotify:
             use ``current_user()``.
         """
         _deprecation.warn_removed("`me()`", "`current_user()`")
-        return self._get("me/")
+        return self._get("me")
 
     def current_user(self):
         """ Get detailed profile information about the current user.
         """
         if self._replaced("me"):
             return self.me()  # 2.x: a subclass override or a mock of me() is still used
-        return self._get("me/")
+        return self._get("me")
 
     def current_user_playing_track(self, market=None, additional_types=("track",)):
         """ Get information about the current users currently playing track.
