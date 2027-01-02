@@ -20,7 +20,16 @@ $env:SPOTIPY_REDIRECT_URI="http://127.0.0.1:8080"
 
 ### Branch Overview
 
-Open your PR against `main`, where 3.0 is being built. We copy important fixes to `2.x` ourselves, so one PR is enough. If the bug only exists in 2.x, open your PR against `2.x`.
+`main` is spotipy 3.0, still in development. `2.x` is the current version, the one `pip install spotipy` gives you.
+
+| Your change | Open the PR against |
+|---|---|
+| A bug in both 2.x and 3.0 | `main`. We copy it to `2.x` ourselves if it's needed there |
+| A bug only in 2.x | `2.x` |
+| A new feature, or a change that breaks existing code | `main` |
+| Not sure | `main` |
+
+Once 2.27 is released, `2.x` only gets security fixes.
 
 ### Create virtual environment, install dependencies, run tests
 
