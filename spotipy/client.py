@@ -8,11 +8,33 @@ import re
 import urllib.parse
 import warnings
 from collections import defaultdict
+from typing import Optional
 
 import requests
 
 from spotipy._redact import redact
 from spotipy.exceptions import SpotifyException
+from spotipy.types import (AlbumObject, ArtistObject, AudioAnalysisObject,
+                           AudiobookObject, CategoryObject,
+                           CurrentlyPlayingContextObject,
+                           CurrentlyPlayingItemObject, CursorPagedArtists,
+                           CursorPagingPlayHistoryObject, EpisodeObject,
+                           ManyAlbums, ManyArtists, ManyAudiobooks,
+                           ManyDevices, ManyEpisodes, ManyGenres,
+                           ManySimplifiedShows, ManyTracks, Markets,
+                           PagedAlbums, PagedCategories,
+                           PagingArtistDiscographyAlbumObject,
+                           PagingArtistObject, PagingFeaturedPlaylistObject,
+                           PagingPlaylistObject, PagingPlaylistTrackObject,
+                           PagingSavedAlbumObject, PagingSavedEpisodeObject,
+                           PagingSavedShowObject, PagingSavedTrackObject,
+                           PagingSimplifiedChapterObject,
+                           PagingSimplifiedEpisodeObject,
+                           PagingSimplifiedTrackObject, PagingTrackObject,
+                           PlaylistObject, PlaylistSnapshotId,
+                           PrivateUserObject, PublicUserObject, QueueObject,
+                           RecommendationsObject, SearchItems, ShowObject,
+                           TrackObject)
 from spotipy.util import REQUESTS_SESSION, Retry
 
 logger = logging.getLogger(__name__)
@@ -361,7 +383,7 @@ class Spotify:
         else:
             return None
 
-    def track(self, track_id, market=None):
+    def track(self, track_id, market=None) -> Optional[TrackObject]:
         """ returns a single track given the track's ID, URI or URL
 
             Parameters:
@@ -372,7 +394,7 @@ class Spotify:
         trid = self._get_id("track", track_id)
         return self._get("tracks/" + trid, market=market)
 
-    def tracks(self, tracks, market=None):
+    def tracks(self, tracks, market=None) -> Optional[ManyTracks]:
         """ returns a list of tracks given a list of track IDs, URIs, or URLs
 
             Parameters:
@@ -383,7 +405,7 @@ class Spotify:
         tlist = [self._get_id("track", t) for t in tracks]
         return self._get("tracks/?ids=" + ",".join(tlist), market=market)
 
-    def artist(self, artist_id):
+    def artist(self, artist_id) -> Optional[ArtistObject]:
         """ returns a single artist given the artist's ID, URI or URL
 
             Parameters:
@@ -393,7 +415,7 @@ class Spotify:
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid)
 
-    def artists(self, artists):
+    def artists(self, artists) -> Optional[ManyArtists]:
         """ returns a list of artists given the artist IDs, URIs, or URLs
 
             Parameters:
@@ -405,7 +427,7 @@ class Spotify:
 
     def artist_albums(
         self, artist_id, album_type=None, include_groups=None, country=None, limit=10, offset=0
-    ):
+    ) -> Optional[PagingArtistDiscographyAlbumObject]:
         """ Get Spotify catalog information about an artist's albums
 
             .. deprecated::
@@ -441,7 +463,7 @@ class Spotify:
             offset=offset,
         )
 
-    def artist_top_tracks(self, artist_id, country="US"):
+    def artist_top_tracks(self, artist_id, country="US") -> Optional[ManyTracks]:
         """ Get Spotify catalog information about an artist's top 10 tracks
             by country.
 
@@ -458,7 +480,7 @@ class Spotify:
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid + "/top-tracks", market=country)
 
-    def artist_related_artists(self, artist_id):
+    def artist_related_artists(self, artist_id) -> Optional[ManyArtists]:
         """ Get Spotify catalog information about artists similar to an
             identified artist. Similarity is based on analysis of the
             Spotify community's listening history.
@@ -477,7 +499,7 @@ class Spotify:
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid + "/related-artists")
 
-    def album(self, album_id, market=None):
+    def album(self, album_id, market=None) -> Optional[AlbumObject]:
         """ returns a single album given the album's ID, URIs or URL
 
             Parameters:
@@ -491,7 +513,9 @@ class Spotify:
         else:
             return self._get("albums/" + trid)
 
-    def album_tracks(self, album_id, limit=50, offset=0, market=None):
+    def album_tracks(
+        self, album_id, limit=50, offset=0, market=None
+    ) -> Optional[PagingSimplifiedTrackObject]:
         """ Get Spotify catalog information about an album's tracks
 
             Parameters:
@@ -507,7 +531,7 @@ class Spotify:
             "albums/" + trid + "/tracks", limit=limit, offset=offset, market=market
         )
 
-    def albums(self, albums, market=None):
+    def albums(self, albums, market=None) -> Optional[ManyAlbums]:
         """ returns a list of albums given the album IDs, URIs, or URLs
 
             Parameters:
@@ -521,7 +545,7 @@ class Spotify:
         else:
             return self._get("albums/?ids=" + ",".join(tlist))
 
-    def show(self, show_id, market=None):
+    def show(self, show_id, market=None) -> Optional[ShowObject]:
         """ returns a single show given the show's ID, URIs or URL
 
             Parameters:
@@ -536,7 +560,7 @@ class Spotify:
         trid = self._get_id("show", show_id)
         return self._get("shows/" + trid, market=market)
 
-    def shows(self, shows, market=None):
+    def shows(self, shows, market=None) -> Optional[ManySimplifiedShows]:
         """ returns a list of shows given the show IDs, URIs, or URLs
 
             Parameters:
@@ -551,7 +575,9 @@ class Spotify:
         tlist = [self._get_id("show", s) for s in shows]
         return self._get("shows/?ids=" + ",".join(tlist), market=market)
 
-    def show_episodes(self, show_id, limit=50, offset=0, market=None):
+    def show_episodes(
+        self, show_id, limit=50, offset=0, market=None
+    ) -> Optional[PagingSimplifiedEpisodeObject]:
         """ Get Spotify catalog information about a show's episodes
 
             Parameters:
@@ -570,7 +596,7 @@ class Spotify:
             "shows/" + trid + "/episodes", limit=limit, offset=offset, market=market
         )
 
-    def episode(self, episode_id, market=None):
+    def episode(self, episode_id, market=None) -> Optional[EpisodeObject]:
         """ returns a single episode given the episode's ID, URIs or URL
 
             Parameters:
@@ -585,7 +611,7 @@ class Spotify:
         trid = self._get_id("episode", episode_id)
         return self._get("episodes/" + trid, market=market)
 
-    def episodes(self, episodes, market=None):
+    def episodes(self, episodes, market=None) -> Optional[ManyEpisodes]:
         """ returns a list of episodes given the episode IDs, URIs, or URLs
 
             Parameters:
@@ -600,7 +626,7 @@ class Spotify:
         tlist = [self._get_id("episode", e) for e in episodes]
         return self._get("episodes/?ids=" + ",".join(tlist), market=market)
 
-    def search(self, q, limit=10, offset=0, type="track", market=None):
+    def search(self, q, limit=10, offset=0, type="track", market=None) -> Optional[SearchItems]:
         """ searches for an item
 
             Parameters:
@@ -651,7 +677,7 @@ class Spotify:
         )
         return self._search_multiple_markets(q, limit, offset, type, markets, total)
 
-    def user(self, user):
+    def user(self, user) -> Optional[PublicUserObject]:
         """ Gets basic profile information about a Spotify User
 
             Parameters:
@@ -664,7 +690,9 @@ class Spotify:
         )
         return self._get("users/" + self._get_user_id(user))
 
-    def current_user_playlists(self, limit=50, offset=0):
+    def current_user_playlists(
+        self, limit=50, offset=0
+    ) -> Optional[PagingPlaylistObject]:
         """ Get current user playlists without required getting his profile
             Parameters:
                 - limit  - the number of items to return
@@ -672,7 +700,9 @@ class Spotify:
         """
         return self._get("me/playlists", limit=limit, offset=offset)
 
-    def playlist(self, playlist_id, fields=None, market=None, additional_types=("track",)):
+    def playlist(
+        self, playlist_id, fields=None, market=None, additional_types=("track",)
+    ) -> Optional[PlaylistObject]:
         """ Gets playlist by id.
 
             Parameters:
@@ -699,7 +729,7 @@ class Spotify:
         offset=0,
         market=None,
         additional_types=("track",)
-    ):
+    ) -> Optional[PagingPlaylistTrackObject]:
         """ Get full details of the tracks of a playlist.
 
             .. deprecated::
@@ -731,7 +761,7 @@ class Spotify:
         offset=0,
         market=None,
         additional_types=("track", "episode")
-    ):
+    ) -> Optional[PagingPlaylistTrackObject]:
         """ Get full details of the tracks and episodes of a playlist.
 
             Parameters:
@@ -806,7 +836,7 @@ class Spotify:
         limit=100,
         offset=0,
         market=None,
-    ):
+    ) -> Optional[PagingPlaylistTrackObject]:
         """ Get full details of the tracks of a playlist owned by a user.
 
             .. deprecated::
@@ -833,7 +863,7 @@ class Spotify:
             market=market,
         )
 
-    def user_playlists(self, user, limit=50, offset=0):
+    def user_playlists(self, user, limit=50, offset=0) -> Optional[PagingPlaylistObject]:
         """ Gets playlists of a user
 
             Parameters:
@@ -851,7 +881,9 @@ class Spotify:
             f"users/{self._get_user_id(user)}/playlists", limit=limit, offset=offset
         )
 
-    def user_playlist_create(self, user, name, public=True, collaborative=False, description=""):
+    def user_playlist_create(
+        self, user, name, public=True, collaborative=False, description=""
+    ) -> Optional[PlaylistObject]:
         """ Creates a playlist for a user
 
             Parameters:
@@ -878,7 +910,9 @@ class Spotify:
             f"users/{self._get_user_id(user)}/playlists", payload=data
         )
 
-    def current_user_playlist_create(self, name, public=True, collaborative=False, description=""):
+    def current_user_playlist_create(
+        self, name, public=True, collaborative=False, description=""
+    ) -> Optional[PlaylistObject]:
         """ Creates a playlist for the current user
 
             Parameters:
@@ -950,7 +984,7 @@ class Spotify:
 
     def user_playlist_add_tracks(
         self, user, playlist_id, tracks, position=None
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ This function is no longer in use, please use the recommended function in the warning!
 
             Adds tracks to a playlist
@@ -975,7 +1009,7 @@ class Spotify:
 
     def user_playlist_add_episodes(
         self, user, playlist_id, episodes, position=None
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ This function is no longer in use, please use the recommended function in the warning!
 
             Adds episodes to a playlist
@@ -998,7 +1032,9 @@ class Spotify:
         episodes = [self._get_uri("episode", tid) for tid in episodes]
         return self.playlist_add_items(playlist_id, episodes, position)
 
-    def user_playlist_replace_tracks(self, user, playlist_id, tracks):
+    def user_playlist_replace_tracks(
+        self, user, playlist_id, tracks
+    ) -> Optional[PlaylistSnapshotId]:
         """ This function is no longer in use, please use the recommended function in the warning!
 
             Replace all tracks in a playlist for a user
@@ -1026,7 +1062,7 @@ class Spotify:
         insert_before,
         range_length=1,
         snapshot_id=None,
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ This function is no longer in use, please use the recommended function in the warning!
 
             Reorder tracks in a playlist from a user
@@ -1055,7 +1091,7 @@ class Spotify:
 
     def user_playlist_remove_all_occurrences_of_tracks(
         self, user, playlist_id, tracks, snapshot_id=None
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ This function is no longer in use, please use the recommended function in the warning!
 
             Removes all occurrences of the given tracks from the given playlist
@@ -1208,7 +1244,7 @@ class Spotify:
 
     def playlist_add_items(
         self, playlist_id, items, position=None
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ Adds tracks/episodes to a playlist
 
             Parameters:
@@ -1224,7 +1260,7 @@ class Spotify:
             position=position,
         )
 
-    def playlist_replace_items(self, playlist_id, items):
+    def playlist_replace_items(self, playlist_id, items) -> Optional[PlaylistSnapshotId]:
         """ Replace all tracks/episodes in a playlist
 
             Parameters:
@@ -1245,7 +1281,7 @@ class Spotify:
         insert_before,
         range_length=1,
         snapshot_id=None,
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ Reorder tracks in a playlist
 
             Parameters:
@@ -1271,7 +1307,7 @@ class Spotify:
 
     def playlist_remove_all_occurrences_of_items(
         self, playlist_id, items, snapshot_id=None
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ Removes all occurrences of the given tracks/episodes from the given playlist
 
             Parameters:
@@ -1292,7 +1328,7 @@ class Spotify:
 
     def playlist_remove_specific_occurrences_of_items(
         self, playlist_id, items, snapshot_id=None
-    ):
+    ) -> Optional[PlaylistSnapshotId]:
         """ Removes all occurrences of the given tracks from the given playlist
 
             Parameters:
@@ -1366,19 +1402,21 @@ class Spotify:
         valid_uris = [uri for uri in uris if self._is_uri(uri)]
         return self._get("me/library/contains", uris=",".join(valid_uris))
 
-    def me(self):
+    def me(self) -> Optional[PrivateUserObject]:
         """ Get detailed profile information about the current user.
             An alias for the 'current_user' method.
         """
         return self._get("me")
 
-    def current_user(self):
+    def current_user(self) -> Optional[PrivateUserObject]:
         """ Get detailed profile information about the current user.
             An alias for the 'me' method.
         """
         return self.me()
 
-    def current_user_playing_track(self, market=None, additional_types=("track",)):
+    def current_user_playing_track(
+        self, market=None, additional_types=("track",)
+    ) -> Optional[CurrentlyPlayingItemObject]:
         """ Get information about the current users currently playing track.
 
             Parameters:
@@ -1393,7 +1431,9 @@ class Spotify:
             additional_types=",".join(additional_types)
         )
 
-    def current_user_saved_albums(self, limit=20, offset=0, market=None):
+    def current_user_saved_albums(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedAlbumObject]:
         """ Gets a list of the albums saved in the current authorized user's
             "Your Music" library
 
@@ -1435,7 +1475,9 @@ class Spotify:
         alist = [self._get_uri("album", a) for a in albums]
         return self._get("me/library/contains", uris=",".join(alist))
 
-    def current_user_saved_tracks(self, limit=20, offset=0, market=None):
+    def current_user_saved_tracks(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedTrackObject]:
         """ Gets a list of the tracks saved in the current authorized user's
             "Your Music" library
 
@@ -1483,7 +1525,9 @@ class Spotify:
             tlist = [self._get_uri("track", t) for t in tracks]
         return self._get("me/library/contains", uris=",".join(tlist))
 
-    def current_user_saved_episodes(self, limit=20, offset=0, market=None):
+    def current_user_saved_episodes(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedEpisodeObject]:
         """ Gets a list of the episodes saved in the current authorized user's
             "Your Music" library
 
@@ -1531,7 +1575,9 @@ class Spotify:
             elist = [self._get_id("episode", e) for e in episodes]
         return self._get("me/episodes/contains?ids=" + ",".join(elist))
 
-    def current_user_saved_shows(self, limit=20, offset=0, market=None):
+    def current_user_saved_shows(
+        self, limit=20, offset=0, market=None
+    ) -> Optional[PagingSavedShowObject]:
         """ Gets a list of the shows saved in the current authorized user's
             "Your Music" library
 
@@ -1572,7 +1618,7 @@ class Spotify:
         slist = [self._get_uri("show", s) for s in shows]
         return self._get("me/library/contains", uris=",".join(slist))
 
-    def current_user_followed_artists(self, limit=20, after=None):
+    def current_user_followed_artists(self, limit=20, after=None) -> Optional[CursorPagedArtists]:
         """ Gets a list of the artists followed by the current authorized user
 
             Parameters:
@@ -1617,7 +1663,7 @@ class Spotify:
 
     def current_user_top_artists(
         self, limit=20, offset=0, time_range="medium_term"
-    ):
+    ) -> Optional[PagingArtistObject]:
         """ Get the current user's top artists
 
             Parameters:
@@ -1632,7 +1678,7 @@ class Spotify:
 
     def current_user_top_tracks(
         self, limit=20, offset=0, time_range="medium_term"
-    ):
+    ) -> Optional[PagingTrackObject]:
         """ Get the current user's top tracks
 
             Parameters:
@@ -1645,7 +1691,9 @@ class Spotify:
             "me/top/tracks", time_range=time_range, limit=limit, offset=offset
         )
 
-    def current_user_recently_played(self, limit=50, after=None, before=None):
+    def current_user_recently_played(
+        self, limit=50, after=None, before=None
+    ) -> Optional[CursorPagingPlayHistoryObject]:
         """ Get the current user's recently played tracks
 
             Parameters:
@@ -1698,7 +1746,7 @@ class Spotify:
 
     def featured_playlists(
         self, locale=None, country=None, timestamp=None, limit=20, offset=0
-    ):
+    ) -> Optional[PagingFeaturedPlaylistObject]:
         """ Get a list of Spotify featured playlists
 
             .. deprecated::
@@ -1737,7 +1785,7 @@ class Spotify:
             offset=offset,
         )
 
-    def new_releases(self, country=None, limit=20, offset=0):
+    def new_releases(self, country=None, limit=20, offset=0) -> Optional[PagedAlbums]:
         """ Get a list of new album releases featured in Spotify
 
             Parameters:
@@ -1759,7 +1807,7 @@ class Spotify:
             "browse/new-releases", country=country, limit=limit, offset=offset
         )
 
-    def category(self, category_id, country=None, locale=None):
+    def category(self, category_id, country=None, locale=None) -> Optional[CategoryObject]:
         """ Get info about a category
 
             Parameters:
@@ -1781,7 +1829,9 @@ class Spotify:
             locale=locale,
         )
 
-    def categories(self, country=None, locale=None, limit=20, offset=0):
+    def categories(
+        self, country=None, locale=None, limit=20, offset=0
+    ) -> Optional[PagedCategories]:
         """ Get a list of categories
 
             Parameters:
@@ -1812,7 +1862,7 @@ class Spotify:
 
     def category_playlists(
         self, category_id=None, country=None, limit=20, offset=0
-    ):
+    ) -> Optional[PagingFeaturedPlaylistObject]:
         """ Get a list of playlists for a specific Spotify category
 
             .. deprecated::
@@ -1850,7 +1900,7 @@ class Spotify:
         limit=20,
         country=None,
         **kwargs
-    ):
+    ) -> Optional[RecommendationsObject]:
         """ Get a list of recommended tracks for one to five seeds.
             (at least one of `seed_artists`, `seed_tracks` and `seed_genres`
             are needed)
@@ -1917,7 +1967,7 @@ class Spotify:
                     params[param] = kwargs[param]
         return self._get("recommendations", **params)
 
-    def recommendation_genre_seeds(self):
+    def recommendation_genre_seeds(self) -> Optional[ManyGenres]:
         """ Get a list of genres available for the recommendations function.
 
             .. deprecated::
@@ -1930,7 +1980,7 @@ class Spotify:
         )
         return self._get("recommendations/available-genre-seeds")
 
-    def audio_analysis(self, track_id):
+    def audio_analysis(self, track_id) -> Optional[AudioAnalysisObject]:
         """ Get audio analysis for a track based upon its Spotify ID
 
             .. deprecated::
@@ -1975,12 +2025,14 @@ class Spotify:
         else:
             return results
 
-    def devices(self):
+    def devices(self) -> Optional[ManyDevices]:
         """ Get a list of user's available devices.
         """
         return self._get("me/player/devices")
 
-    def current_playback(self, market=None, additional_types=None):
+    def current_playback(
+        self, market=None, additional_types=None
+    ) -> Optional[CurrentlyPlayingContextObject]:
         """ Get information about user's current playback.
 
             Parameters:
@@ -1989,7 +2041,9 @@ class Spotify:
         """
         return self._get("me/player", market=market, additional_types=additional_types)
 
-    def currently_playing(self, market=None, additional_types=None):
+    def currently_playing(
+        self, market=None, additional_types=None
+    ) -> Optional[CurrentlyPlayingItemObject]:
         """ Get user's currently playing track.
 
             Parameters:
@@ -2150,7 +2204,7 @@ class Spotify:
             )
         )
 
-    def queue(self):
+    def queue(self) -> Optional[QueueObject]:
         """ Gets the current user's queue """
         return self._get("me/player/queue")
 
@@ -2178,7 +2232,7 @@ class Spotify:
 
         return self._post(endpoint)
 
-    def available_markets(self):
+    def available_markets(self) -> Optional[Markets]:
         """ Get the list of markets where Spotify is available.
             Returns a list of the countries in which Spotify is available, identified by their
             ISO 3166-1 alpha-2 country code with additional country codes for special territories.
@@ -2293,7 +2347,7 @@ class Spotify:
 
         return results
 
-    def get_audiobook(self, id, market=None):
+    def get_audiobook(self, id, market=None) -> Optional[AudiobookObject]:
         """ Get Spotify catalog information for a single audiobook identified by its unique
         Spotify ID.
 
@@ -2309,7 +2363,7 @@ class Spotify:
 
         return self._get(endpoint)
 
-    def get_audiobooks(self, ids, market=None):
+    def get_audiobooks(self, ids, market=None) -> Optional[ManyAudiobooks]:
         """ Get Spotify catalog information for multiple audiobooks based on their Spotify IDs.
 
         Parameters:
@@ -2324,7 +2378,9 @@ class Spotify:
 
         return self._get(endpoint)
 
-    def get_audiobook_chapters(self, id, market=None, limit=20, offset=0):
+    def get_audiobook_chapters(
+        self, id, market=None, limit=20, offset=0
+    ) -> Optional[PagingSimplifiedChapterObject]:
         """ Get Spotify catalog information about an audiobook’s chapters.
 
         Parameters:
