@@ -504,7 +504,7 @@ class Spotify:
 
         trid = self._get_id("album", album_id)
         return self._get(
-            "albums/" + trid + "/tracks/", limit=limit, offset=offset, market=market
+            "albums/" + trid + "/tracks", limit=limit, offset=offset, market=market
         )
 
     def albums(self, albums, market=None):
@@ -567,7 +567,7 @@ class Spotify:
 
         trid = self._get_id("show", show_id)
         return self._get(
-            "shows/" + trid + "/episodes/", limit=limit, offset=offset, market=market
+            "shows/" + trid + "/episodes", limit=limit, offset=offset, market=market
         )
 
     def episode(self, episode_id, market=None):
@@ -1370,7 +1370,7 @@ class Spotify:
         """ Get detailed profile information about the current user.
             An alias for the 'current_user' method.
         """
-        return self._get("me/")
+        return self._get("me")
 
     def current_user(self):
         """ Get detailed profile information about the current user.
