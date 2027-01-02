@@ -15,7 +15,7 @@ Add your changes below.
 
 - Accept legacy `spotify:user:<username>:playlist:<id>` URIs when a playlist ID is expected.
 - `SpotifyOAuth` stores the scopes that Spotify reports for a token, as `SpotifyPKCE` does, instead of the scopes that the current app asked for. Before, when an app that needs fewer scopes refreshed a shared cached token, the other apps had to log in again.
-
+- Remove trailing slashes from `album_tracks`, `show_episodes`, and `me` endpoints.
 ### Removed
 
 ## [2.26.1] - 2026-12-28
