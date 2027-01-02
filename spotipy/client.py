@@ -6,16 +6,42 @@ import json
 import logging
 import re
 import urllib.parse
-import warnings
 from collections import defaultdict
 
 import requests
 
+from spotipy import _deprecation
 from spotipy._redact import redact
 from spotipy.exceptions import SpotifyException
 from spotipy.util import REQUESTS_SESSION, Retry
 
 logger = logging.getLogger(__name__)
+
+
+def _bad_player_argument(message):
+    """2.x ignores the call; spotipy 3.0 raises ValueError instead.
+
+    One warning per call (it names the problem); 2.26 logged the same text.
+    """
+    _deprecation.warn(f"{message}. The call was ignored; spotipy 3.0 raises ValueError "
+                      "instead.")
+
+
+def _country_to_market(method, country, market):
+    """Map the deprecated ``country=`` onto ``market=`` (spotipy 3.0 removes it)."""
+    if country is None:
+        return market
+    if market is not None:
+        raise TypeError(f"{method}() got both country= and market=; pass only market=")
+    _deprecation.warn_removed(f"{method}(country=...)", f"{method}(market=...)")
+    return country
+
+
+def _comma_list(value):
+    """A list of values as Spotify's comma-separated string; a string is sent as is."""
+    if value is None or isinstance(value, str):
+        return value
+    return ",".join(value)
 
 
 class Spotify:
@@ -109,7 +135,7 @@ class Spotify:
     #
     # [1] https://www.iana.org/assignments/uri-schemes/prov/spotify
     # [2] https://developer.spotify.com/documentation/web-api/concepts/spotify-uris-ids
-    _regex_spotify_uri = r'^spotify:(?:(?P<type>track|artist|album|playlist|show|episode|audiobook):(?P<id>[0-9A-Za-z]+)|user:(?P<username>[0-9A-Za-z]+):playlist:(?P<playlistid>[0-9A-Za-z]+))$'  # noqa: E501
+    _regex_spotify_uri = r'^spotify:(?:(?P<type>track|artist|album|playlist|show|episode|audiobook):(?P<id>[0-9A-Za-z]+)|user:(?P<username>[^:/?#\s]+):playlist:(?P<playlistid>[0-9A-Za-z]+)|user:(?P<userid>[^:/?#\s]+))$'  # noqa: E501
 
     # Spotify URLs are defined at [1]. The assumption is made that they are all
     # pointing to open.spotify.com, so a regex is used to parse them as well,
@@ -123,6 +149,11 @@ class Spotify:
     _regex_spotify_url = r'^(http[s]?:\/\/)?open.spotify.com\/(intl-\w\w\/)?(?P<type>track|artist|album|playlist|show|episode|user|audiobook)\/(?P<id>[0-9A-Za-z]+)(\?.*)?$'  # noqa: E501
 
     _regex_base62 = r'^[0-9A-Za-z]+$'
+
+    # User IDs are not always base-62: older accounts chose their own
+    # username, which can contain ".", "-" or "_".
+    _regex_spotify_user_url = r'^(http[s]?:\/\/)?open.spotify.com\/(intl-\w\w\/)?user\/(?P<id>[^:/?#\s]+)\/?(\?.*)?$'  # noqa: E501
+    _regex_spotify_user_id = r'^[^:/?#\s]+$'
 
     def __init__(
         self,
@@ -138,6 +169,7 @@ class Spotify:
         status_retries=max_retries,
         backoff_factor=0.3,
         language=None,
+        max_retry_after=None,
     ):
         """
         Creates a Spotify API client.
@@ -149,9 +181,9 @@ class Spotify:
             It should generally be a good idea to keep sessions enabled
             for performance reasons (connection pooling).
         :param client_credentials_manager:
-            SpotifyClientCredentials object
+            Deprecated, removed in spotipy 3.0: use ``auth_manager``.
         :param oauth_manager:
-            SpotifyOAuth object
+            Deprecated, removed in spotipy 3.0: use ``auth_manager``.
         :param auth_manager:
             SpotifyOauth, SpotifyClientCredentials,
             or SpotifyImplicitGrant object
@@ -173,7 +205,19 @@ class Spotify:
         :param language:
             The language parameter advertises what language the user prefers to see.
             See ISO-639-1 language code: https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes
+        :param max_retry_after:
+            If Spotify answers 429 with a ``Retry-After`` longer than this many
+            seconds, raise ``SpotifyRateLimitError`` instead of sleeping.
+            ``None`` (default) sleeps as long as Spotify asks; spotipy 3.0
+            defaults to 60. Applies to the session spotipy builds, not to a
+            ``requests_session`` you pass in.
         """
+        _deprecation.show_v3_notice()
+        if client_credentials_manager is not None:
+            _deprecation.warn_removed("Spotify(client_credentials_manager=...)",
+                                      "Spotify(auth_manager=...)")
+        if oauth_manager is not None:
+            _deprecation.warn_removed("Spotify(oauth_manager=...)", "Spotify(auth_manager=...)")
         self.prefix = "https://api.spotify.com/v1/"
         self._auth = auth
         self.client_credentials_manager = client_credentials_manager
@@ -186,6 +230,7 @@ class Spotify:
         self.retries = retries
         self.status_retries = status_retries
         self.language = language
+        self.max_retry_after = max_retry_after
 
         if isinstance(requests_session, requests.Session):
             self._session = requests_session
@@ -226,7 +271,8 @@ class Spotify:
             status=self.status_retries,
             raise_on_status=False,  # Let raise_for_status handle the final response.
             backoff_factor=self.backoff_factor,
-            status_forcelist=self.status_forcelist)
+            status_forcelist=self.status_forcelist,
+            max_retry_after=self.max_retry_after)
 
         adapter = requests.adapters.HTTPAdapter(max_retries=retry)
         self._session.mount('http://', adapter)
@@ -404,59 +450,53 @@ class Spotify:
         return self._get("artists/?ids=" + ",".join(tlist))
 
     def artist_albums(
-        self, artist_id, album_type=None, include_groups=None, country=None, limit=10, offset=0
+        self, artist_id, album_type=None, include_groups=None, country=None, limit=10, offset=0,
+        market=None
     ):
         """ Get Spotify catalog information about an artist's albums
 
-            .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `artist_albums(..., include_groups='...')` instead.
-
             Parameters:
                 - artist_id - the artist ID, URI or URL
+                - album_type - deprecated, removed in spotipy 3.0: use ``include_groups``.
                 - include_groups - the types of items to return. One or more of 'album', 'single',
                                    'appears_on', 'compilation'. If multiple types are desired,
-                                   pass in a comma separated string; e.g., 'album,single'.
-                - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
+                                   pass in a list or a comma separated string; e.g.,
+                                   'album,single'.
+                - country - deprecated, removed in spotipy 3.0: use ``market``.
                 - limit  - the number of albums to return
                 - offset - the index of the first album to return
+                - market - an ISO 3166-1 alpha-2 country code or the string from_token.
         """
 
         if album_type:
-            warnings.warn(
-                "You're using `artist_albums(..., album_type='...')` which will be removed in "
-                "future versions. Please adjust your code accordingly by using "
-                "`artist_albums(..., include_groups='...')` instead.",
-                DeprecationWarning,
-            )
+            _deprecation.warn_removed("artist_albums(album_type=...)",
+                                      "artist_albums(include_groups=...)")
             include_groups = include_groups or album_type
+        market = _country_to_market("artist_albums", country, market)
 
         trid = self._get_id("artist", artist_id)
-        # Spotify only knows `market`; `country` was silently ignored.
         return self._get(
             "artists/" + trid + "/albums",
-            include_groups=include_groups,
-            market=country,
+            include_groups=_comma_list(include_groups),
+            market=market,
             limit=limit,
             offset=offset,
         )
 
-    def artist_top_tracks(self, artist_id, country="US"):
+    def artist_top_tracks(self, artist_id, country=None, market=None):
         """ Get Spotify catalog information about an artist's top 10 tracks
             by country.
 
             Parameters:
                 - artist_id - the artist ID, URI or URL
-                - country - an ISO 3166-1 alpha-2 country code; sent to Spotify as ``market``.
+                - country - deprecated, removed in spotipy 3.0: use ``market``.
+                - market - an ISO 3166-1 alpha-2 country code or the string
+                           from_token. Default: ``US``.
         """
 
-        warnings.warn(
-            "You're using `artist_top_tracks(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        market = _country_to_market("artist_top_tracks", country, market)
         trid = self._get_id("artist", artist_id)
-        return self._get("artists/" + trid + "/top-tracks", market=country)
+        return self._get("artists/" + trid + "/top-tracks", market=market or "US")
 
     def artist_related_artists(self, artist_id):
         """ Get Spotify catalog information about artists similar to an
@@ -469,11 +509,7 @@ class Spotify:
             Parameters:
                 - artist_id - the artist ID, URI or URL
         """
-        warnings.warn(
-            "You're using `artist_related_artists(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning
-        )
+        _deprecation.warn_spotify_deprecated("artist_related_artists(...)")
         trid = self._get_id("artist", artist_id)
         return self._get("artists/" + trid + "/related-artists")
 
@@ -600,7 +636,7 @@ class Spotify:
         tlist = [self._get_id("episode", e) for e in episodes]
         return self._get("episodes/?ids=" + ",".join(tlist), market=market)
 
-    def search(self, q, limit=10, offset=0, type="track", market=None):
+    def search(self, q, limit=10, offset=0, type="track", market=None, include_external=None):
         """ searches for an item
 
             Parameters:
@@ -614,10 +650,13 @@ class Spotify:
                          pass in a comma separated string; e.g., 'track,album,episode'.
                 - market - An ISO 3166-1 alpha-2 country code or the string
                            from_token.
+                - include_external - pass "audio" to include externally hosted audio
+                                     content in the results (marked playable).
         """
-        return self._get(
-            "search", q=q, limit=limit, offset=offset, type=type, market=market
-        )
+        params = dict(q=q, limit=limit, offset=offset, type=_comma_list(type), market=market)
+        if include_external is not None:
+            params["include_external"] = include_external
+        return self._get("search", **params)
 
     def search_markets(self, q, limit=10, offset=0, type="track", markets=None, total=None):
         """ (experimental) Searches multiple markets for an item
@@ -634,7 +673,7 @@ class Spotify:
                 - markets - A list of ISO 3166-1 alpha-2 country codes. Search all country markets by default.
                 - total - the total number of results to return across multiple markets and types.
         """
-        warnings.warn(
+        _deprecation.warn(
             "Searching multiple markets is an experimental feature. "
             "Please be aware that this method's inputs and outputs can change in the future.",
             UserWarning,
@@ -645,10 +684,12 @@ class Spotify:
         if not (isinstance(markets, list) or isinstance(markets, tuple)):
             markets = []
 
-        warnings.warn(
+        _deprecation.warn(
             "Searching multiple markets is poorly performing.",
             UserWarning,
         )
+        _deprecation.warn_removed("`search_markets()`",
+                                  "`search(..., market=...)` for each market")
         return self._search_multiple_markets(q, limit, offset, type, markets, total)
 
     def user(self, user):
@@ -657,11 +698,6 @@ class Spotify:
             Parameters:
                 - user - the id of the usr
         """
-        warnings.warn(
-            "You're using `user(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
         return self._get("users/" + self._get_user_id(user))
 
     def current_user_playlists(self, limit=50, offset=0):
@@ -688,7 +724,7 @@ class Spotify:
             f"playlists/{plid}",
             fields=fields,
             market=market,
-            additional_types=",".join(additional_types),
+            additional_types=_comma_list(additional_types),
         )
 
     def playlist_tracks(
@@ -703,7 +739,7 @@ class Spotify:
         """ Get full details of the tracks of a playlist.
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_items(playlist_id, ..., additional_types=('track',))` instead.
 
             Parameters:
@@ -715,11 +751,10 @@ class Spotify:
                 - additional_types - list of item types to return.
                                      valid types are: track and episode
         """
-        warnings.warn(
-            "You should use `playlist_items(playlist_id, ...,"
-            "additional_types=('track',))` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed(
+            "`playlist_tracks(...)`",
+            "`playlist_items(playlist_id, ..., additional_types=('track',))` (its default "
+            "`limit` is 50, not 100)")
         return self.playlist_items(playlist_id, fields, limit, offset,
                                    market, additional_types)
 
@@ -750,7 +785,7 @@ class Spotify:
             offset=offset,
             fields=fields,
             market=market,
-            additional_types=",".join(additional_types)
+            additional_types=_comma_list(additional_types)
         )
 
     def playlist_cover_image(self, playlist_id):
@@ -781,21 +816,22 @@ class Spotify:
         """ Gets a single playlist of a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `playlist(playlist_id)` instead.
+            Removed in spotipy 3.0. Use
+            `playlist(playlist_id)` instead. Calling it without a ``playlist_id`` (the
+            starred playlist, which Spotify removed) is also removed in spotipy 3.0.
 
             Parameters:
                 - user - the id of the user
                 - playlist_id - the id of the playlist
                 - fields - which fields to return
         """
-        warnings.warn(
-            "You should use `playlist(playlist_id)` instead",
-            DeprecationWarning,
-        )
-
         if playlist_id is None:
+            _deprecation.warn_removed(
+                "`user_playlist(user)` without a playlist_id (Spotify removed the "
+                "starred playlist)", "`playlist(playlist_id)`")
             return self._get(f"users/{self._get_user_id(user)}/starred")
+        _deprecation.warn_removed("`user_playlist(user, playlist_id)`",
+                                  "`playlist(playlist_id)`")
         return self.playlist(playlist_id, fields=fields, market=market)
 
     def user_playlist_tracks(
@@ -810,8 +846,8 @@ class Spotify:
         """ Get full details of the tracks of a playlist owned by a user.
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `playlist_tracks(playlist_id)` instead.
+            Removed in spotipy 3.0. Use
+            `playlist_items(playlist_id, additional_types=('track',))` instead.
 
             Parameters:
                 - user - the id of the user
@@ -821,16 +857,21 @@ class Spotify:
                 - offset - the index of the first track to return
                 - market - an ISO 3166-1 alpha-2 country code.
         """
-        warnings.warn(
-            "You should use `playlist_tracks(playlist_id)` instead",
-            DeprecationWarning,
-        )
-        return self.playlist_tracks(
+        _deprecation.warn_removed(
+            "`user_playlist_tracks(...)`",
+            "`playlist_items(playlist_id, ..., additional_types=('track',))` (its default "
+            "`limit` is 50, not 100)")
+        if self._replaced("playlist_tracks"):
+            # 2.x called playlist_tracks(); keep using a subclass override or mock of it
+            return self.playlist_tracks(
+                playlist_id, limit=limit, offset=offset, fields=fields, market=market)
+        return self.playlist_items(
             playlist_id,
             limit=limit,
             offset=offset,
             fields=fields,
             market=market,
+            additional_types=("track",),
         )
 
     def user_playlists(self, user, limit=50, offset=0):
@@ -840,19 +881,21 @@ class Spotify:
                 - user - the id of the usr
                 - limit  - the number of items to return
                 - offset - the index of the first item to return
+
+            For the current user's playlists, use ``current_user_playlists(...)``.
+            Spotify doesn't offer this endpoint to Personal-tier apps created since
+            Feb 2026; see the "Endpoints and app tiers" docs page.
         """
-        warnings.warn(
-            "You're using `user_playlists(...)`, "
-            "which is marked as deprecated by Spotify. Use "
-            "current_user_playlists(...) instead.",
-            DeprecationWarning,
-        )
         return self._get(
             f"users/{self._get_user_id(user)}/playlists", limit=limit, offset=offset
         )
 
     def user_playlist_create(self, user, name, public=True, collaborative=False, description=""):
         """ Creates a playlist for a user
+
+            .. deprecated::
+            Removed in spotipy 3.0 (Spotify removed its endpoint). Use
+            `current_user_playlist_create(...)` instead.
 
             Parameters:
                 - user - the id of the user
@@ -861,12 +904,8 @@ class Spotify:
                 - collaborative - is the created playlist collaborative
                 - description - the description of the playlist
         """
-        warnings.warn(
-            "You're using `user_playlist_create(...)`, "
-            "which is marked as deprecated by Spotify. Use "
-            "current_user_playlist_create(...) instead.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_create(user, ...)`",
+                                  "`current_user_playlist_create(...)`")
         data = {
             "name": name,
             "public": public,
@@ -910,7 +949,7 @@ class Spotify:
             Changes a playlist's name and/or public/private state
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_change_details(playlist_id, ...)` instead.
 
             Parameters:
@@ -921,10 +960,8 @@ class Spotify:
                 - collaborative - optional is the playlist collaborative
                 - description - optional description of the playlist
         """
-        warnings.warn(
-            "You should use `playlist_change_details(playlist_id, ...)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_change_details(...)`",
+                                  "`playlist_change_details(playlist_id, ...)`")
 
         return self.playlist_change_details(playlist_id, name, public,
                                             collaborative, description)
@@ -935,17 +972,15 @@ class Spotify:
             Unfollows (deletes) a playlist for a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `current_user_unfollow_playlist(playlist_id)` instead.
 
             Parameters:
                 - user - the id of the user
                 - name - the name of the playlist
         """
-        warnings.warn(
-            "You should use `current_user_unfollow_playlist(playlist_id)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_unfollow(...)`",
+                                  "`current_user_unfollow_playlist(playlist_id)`")
         return self.current_user_unfollow_playlist(playlist_id)
 
     def user_playlist_add_tracks(
@@ -956,7 +991,7 @@ class Spotify:
             Adds tracks to a playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_add_items(playlist_id, tracks)` instead.
 
             Parameters:
@@ -965,12 +1000,10 @@ class Spotify:
                 - tracks - a list of track URIs, URLs or IDs
                 - position - the position to add the tracks
         """
-        warnings.warn(
-            "You should use `playlist_add_items(playlist_id, tracks)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_add_tracks(...)`",
+                                  "`playlist_add_items(playlist_id, tracks)`")
 
-        tracks = [self._get_uri("track", tid) for tid in tracks]
+        tracks = [self._get_uri("track", tid, also=("episode",)) for tid in tracks]
         return self.playlist_add_items(playlist_id, tracks, position)
 
     def user_playlist_add_episodes(
@@ -981,8 +1014,9 @@ class Spotify:
             Adds episodes to a playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `playlist_add_items(playlist_id, episodes)` instead.
+            Removed in spotipy 3.0. Use
+            `playlist_add_items(playlist_id, episodes)` instead, with episode URIs or
+            URLs: it takes a bare ID as a track.
 
             Parameters:
                 - user - the id of the user
@@ -990,12 +1024,11 @@ class Spotify:
                 - episodes - a list of track URIs, URLs or IDs
                 - position - the position to add the episodes
         """
-        warnings.warn(
-            "You should use `playlist_add_items(playlist_id, episodes)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_add_episodes(...)`",
+                                  "`playlist_add_items(playlist_id, episodes)` with episode "
+                                  "URIs or URLs (a bare ID is taken as a track)")
 
-        episodes = [self._get_uri("episode", tid) for tid in episodes]
+        episodes = [self._get_uri("episode", tid, also=("track",)) for tid in episodes]
         return self.playlist_add_items(playlist_id, episodes, position)
 
     def user_playlist_replace_tracks(self, user, playlist_id, tracks):
@@ -1004,7 +1037,7 @@ class Spotify:
             Replace all tracks in a playlist for a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_replace_items(playlist_id, tracks)` instead.
 
             Parameters:
@@ -1012,10 +1045,8 @@ class Spotify:
                 - playlist_id - the id of the playlist
                 - tracks - the list of track ids to add to the playlist
         """
-        warnings.warn(
-            "You should use `playlist_replace_items(playlist_id, tracks)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_replace_tracks(...)`",
+                                  "`playlist_replace_items(playlist_id, tracks)`")
         return self.playlist_replace_items(playlist_id, tracks)
 
     def user_playlist_reorder_tracks(
@@ -1032,7 +1063,7 @@ class Spotify:
             Reorder tracks in a playlist from a user
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_reorder_items(playlist_id, ...)` instead.
 
             Parameters:
@@ -1045,10 +1076,8 @@ class Spotify:
                                   inserted
                 - snapshot_id - optional playlist's snapshot ID
         """
-        warnings.warn(
-            "You should use `playlist_reorder_items(playlist_id, ...)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_reorder_tracks(...)`",
+                                  "`playlist_reorder_items(playlist_id, ...)`")
         return self.playlist_reorder_items(playlist_id, range_start,
                                            insert_before, range_length,
                                            snapshot_id)
@@ -1061,7 +1090,7 @@ class Spotify:
             Removes all occurrences of the given tracks from the given playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `playlist_remove_all_occurrences_of_items(playlist_id, tracks)` instead.
 
             Parameters:
@@ -1070,11 +1099,9 @@ class Spotify:
                 - tracks - the list of track ids to remove from the playlist
                 - snapshot_id - optional id of the playlist snapshot
         """
-        warnings.warn(
-            "You should use `playlist_remove_all_occurrences_of_items"
-            "(playlist_id, tracks)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed(
+            "`user_playlist_remove_all_occurrences_of_tracks(...)`",
+            "`playlist_remove_all_occurrences_of_items(playlist_id, tracks)`")
         return self.playlist_remove_all_occurrences_of_items(playlist_id,
                                                              tracks,
                                                              snapshot_id)
@@ -1087,7 +1114,10 @@ class Spotify:
             Removes specific occurrences of the given tracks from the given playlist
 
             .. deprecated::
-            This endpoint has been removed by Spotify and is no longer available.
+            Removed in spotipy 3.0 (Spotify removed its endpoint). Spotify now ignores
+            positions: remove every copy with
+            `playlist_remove_all_occurrences_of_items(playlist_id, items)`, then add back
+            the ones to keep with `playlist_add_items(..., position=...)`.
 
             Parameters:
                 - user - the id of the user
@@ -1099,11 +1129,12 @@ class Spotify:
                         { "uri":"1301WleyT98MSxVHPZCA6M", "positions":[7] } ]
                 - snapshot_id - optional id of the playlist snapshot
         """
-        warnings.warn(
-            "You're using `user_playlist_remove_specific_occurrences_of_tracks(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed(
+            "`user_playlist_remove_specific_occurrences_of_tracks(...)` (Spotify removed "
+            "its endpoint)",
+            "`playlist_remove_all_occurrences_of_items(playlist_id, items)`, which removes "
+            "every copy of a track (Spotify ignores positions now), then add back the "
+            "copies to keep with `playlist_add_items(..., position=...)`,")
         plid = self._get_id("playlist", playlist_id)
         ftracks = []
         for tr in tracks:
@@ -1127,17 +1158,15 @@ class Spotify:
             Add the current authenticated user as a follower of a playlist.
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
+            Removed in spotipy 3.0. Use
             `current_user_follow_playlist(playlist_id)` instead.
 
             Parameters:
                 - playlist_owner_id - the user id of the playlist owner
                 - playlist_id - the id of the playlist
         """
-        warnings.warn(
-            "You should use `current_user_follow_playlist(playlist_id)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_follow_playlist(...)`",
+                                  "`current_user_follow_playlist(playlist_id)`")
         return self.current_user_follow_playlist(playlist_id)
 
     def user_playlist_is_following(
@@ -1148,8 +1177,9 @@ class Spotify:
             Check to see if the given users are following the given playlist
 
             .. deprecated::
-            This method is deprecated and may be removed in a future version. Use
-            `playlist_is_following(playlist_id, user_ids)` instead.
+            Removed in spotipy 3.0. Use
+            `current_user_saved_items([playlist_uri])` instead, which checks
+            whether the current user follows the playlist.
 
             Parameters:
                 - playlist_owner_id - the user id of the playlist owner
@@ -1157,10 +1187,9 @@ class Spotify:
                 - user_ids - the ids of the users that you want to check to see
                     if they follow the playlist. Maximum: 5 ids.
         """
-        warnings.warn(
-            "You should use `playlist_is_following(playlist_id, user_ids)` instead",
-            DeprecationWarning,
-        )
+        _deprecation.warn_removed("`user_playlist_is_following(...)`",
+                                  "`current_user_saved_items([playlist_uri])` (it only "
+                                  "checks the current user)")
         return self.playlist_is_following(playlist_id, user_ids)
 
     def playlist_change_details(
@@ -1182,6 +1211,13 @@ class Spotify:
                 - description - optional description of the playlist
         """
 
+        for param, value, kind in (("name", name, str), ("public", public, bool),
+                                   ("collaborative", collaborative, bool),
+                                   ("description", description, str)):
+            if value is not None and not isinstance(value, kind):
+                _deprecation.warn(
+                    f"`playlist_change_details({param}=...)` ignores a {type(value).__name__}; "
+                    f"it takes a {kind.__name__}. spotipy 3.0 raises TypeError.")
         data = {}
         if isinstance(name, str):
             data["name"] = name
@@ -1202,9 +1238,8 @@ class Spotify:
             Parameters:
                 - playlist_id - the id of the playlist
         """
-        return self._delete(
-            f"playlists/{self._get_id('playlist', playlist_id)}/followers"
-        )
+        playlist_uri = "spotify:playlist:" + self._get_id("playlist", playlist_id)
+        return self._delete("me/library", uris=playlist_uri)
 
     def playlist_add_items(
         self, playlist_id, items, position=None
@@ -1293,7 +1328,10 @@ class Spotify:
     def playlist_remove_specific_occurrences_of_items(
         self, playlist_id, items, snapshot_id=None
     ):
-        """ Removes all occurrences of the given tracks from the given playlist
+        """ Removes specific occurrences of the given tracks from the given playlist
+
+            Warning: Spotify has been reported to ignore ``positions`` and remove
+            **every** copy of the item (#1098).
 
             Parameters:
                 - playlist_id - the id of the playlist
@@ -1343,14 +1381,10 @@ class Spotify:
                 if they follow the playlist. Maximum: 5 ids.
 
         """
-        warnings.warn(
-            "You're using `playlist_is_following(..., user_ids=...)`, "
-            "which is marked as deprecated by Spotify. To check whether the "
-            "current user follows a playlist, use "
-            "`current_user_saved_items(['spotify:playlist:<id>'])` instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        _deprecation.warn_spotify_deprecated(
+            "playlist_is_following(..., user_ids=...)",
+            "To check whether the current user follows a playlist, use "
+            "`current_user_saved_items(['spotify:playlist:<id>'])`.")
 
         endpoint = f"playlists/{playlist_id}/followers/contains?ids={','.join(user_ids)}"
         return self._get(endpoint)
@@ -1363,23 +1397,37 @@ class Spotify:
             - uris - a list of URIs to check for following status. Maximum: 40 ids.
 
         """
+        uris = list(uris)
         valid_uris = [uri for uri in uris if self._is_uri(uri)]
+        if len(valid_uris) != len(uris):
+            skipped = [uri for uri in uris if not self._is_uri(uri)]
+            _deprecation.warn(
+                f"`current_user_saved_items()` skips {len(skipped)} item(s) it can't check "
+                f"(first: {skipped[0]!r}), so the answers don't line up with your list. "
+                "spotipy 3.0 raises ValueError: pass URIs such as 'spotify:artist:<id>', "
+                "not IDs, URLs or local files.")
         return self._get("me/library/contains", uris=",".join(valid_uris))
 
     def me(self):
         """ Get detailed profile information about the current user.
-            An alias for the 'current_user' method.
+            An alias for the 'current_user' method, removed in spotipy 3.0:
+            use ``current_user()``.
         """
+        _deprecation.warn_removed("`me()`", "`current_user()`")
         return self._get("me")
 
     def current_user(self):
         """ Get detailed profile information about the current user.
-            An alias for the 'me' method.
         """
-        return self.me()
+        if self._replaced("me"):
+            return self.me()  # 2.x: a subclass override or a mock of me() is still used
+        return self._get("me")
 
     def current_user_playing_track(self, market=None, additional_types=("track",)):
         """ Get information about the current users currently playing track.
+
+            Same endpoint as ``currently_playing()``, which replaces it in
+            spotipy 3.0.
 
             Parameters:
                 - market - An ISO 3166-1 alpha-2 country code or the
@@ -1387,10 +1435,11 @@ class Spotify:
                 - additional_types - list of item types to return.
                                      valid types are: track and episode
         """
+        _deprecation.warn_removed("`current_user_playing_track()`", "`currently_playing()`")
         return self._get(
             "me/player/currently-playing",
             market=market,
-            additional_types=",".join(additional_types)
+            additional_types=_comma_list(additional_types)
         )
 
     def current_user_saved_albums(self, limit=20, offset=0, market=None):
@@ -1526,10 +1575,8 @@ class Spotify:
             Parameters:
                 - episodes - a list of episode URIs, URLs or IDs
         """
-        elist = []
-        if episodes is not None:
-            elist = [self._get_id("episode", e) for e in episodes]
-        return self._get("me/episodes/contains?ids=" + ",".join(elist))
+        elist = [self._get_uri("episode", e) for e in episodes or []]
+        return self._get("me/library/contains", uris=",".join(elist))
 
     def current_user_saved_shows(self, limit=20, offset=0, market=None):
         """ Gets a list of the shows saved in the current authorized user's
@@ -1723,11 +1770,7 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `featured_playlists(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("featured_playlists(...)")
         return self._get(
             "browse/featured-playlists",
             locale=locale,
@@ -1750,11 +1793,6 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `new_release(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
         return self._get(
             "browse/new-releases", country=country, limit=limit, offset=offset
         )
@@ -1770,11 +1808,6 @@ class Spotify:
                   language code and an ISO 3166-1 alpha-2 country code, joined
                   by an underscore.
         """
-        warnings.warn(
-            "You're using `category(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
         return self._get(
             "browse/categories/" + category_id,
             country=country,
@@ -1797,11 +1830,6 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `categories(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
         return self._get(
             "browse/categories",
             country=country,
@@ -1830,11 +1858,7 @@ class Spotify:
                   (the first object). Use with limit to get the next set of
                   items.
         """
-        warnings.warn(
-            "You're using `category_playlists(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("category_playlists(...)")
         return self._get(
             "browse/categories/" + category_id + "/playlists",
             country=country,
@@ -1875,11 +1899,7 @@ class Spotify:
                     attributes listed in the documentation, these values
                     provide filters and targeting on results.
         """
-        warnings.warn(
-            "You're using `recommendations(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("recommendations(...)")
 
         params = dict(limit=limit)
         if seed_artists:
@@ -1923,11 +1943,7 @@ class Spotify:
             .. deprecated::
             This endpoint has been removed by Spotify and is no longer available.
         """
-        warnings.warn(
-            "You're using `recommendation_genre_seeds(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("recommendation_genre_seeds(...)")
         return self._get("recommendations/available-genre-seeds")
 
     def audio_analysis(self, track_id):
@@ -1939,11 +1955,7 @@ class Spotify:
             Parameters:
                 - track_id - a track URI, URL or ID
         """
-        warnings.warn(
-            "You're using `audio_analysis(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("audio_analysis(...)")
         trid = self._get_id("track", track_id)
         return self._get("audio-analysis/" + trid)
 
@@ -1956,11 +1968,13 @@ class Spotify:
             Parameters:
                 - tracks - a list of track URIs, URLs or IDs, maximum: 100 ids
         """
-        warnings.warn(
-            "You're using `audio_features(...)`, "
-            "which is marked as deprecated by Spotify.",
-            DeprecationWarning,
-        )
+        _deprecation.warn_spotify_deprecated("audio_features(...)")
+        _deprecation.warn_once(
+            "audio-features-shape",
+            "`audio_features()` returns a list in spotipy 2.x, but Spotify's "
+            "`{\"audio_features\": [...]}` dict in spotipy 3.0, like `tracks()` returns "
+            "`{\"tracks\": [...]}`. This works with both: `result[\"audio_features\"] "
+            "if isinstance(result, dict) else result`.")
 
         if isinstance(tracks, str):
             trackid = self._get_id("track", tracks)
@@ -1987,7 +2001,8 @@ class Spotify:
                 - market - an ISO 3166-1 alpha-2 country code.
                 - additional_types - `episode` to get podcast track information
         """
-        return self._get("me/player", market=market, additional_types=additional_types)
+        return self._get("me/player", market=market,
+                         additional_types=_comma_list(additional_types))
 
     def currently_playing(self, market=None, additional_types=None):
         """ Get user's currently playing track.
@@ -1997,7 +2012,7 @@ class Spotify:
                 - additional_types - `episode` to get podcast track information
         """
         return self._get("me/player/currently-playing", market=market,
-                         additional_types=additional_types)
+                         additional_types=_comma_list(additional_types))
 
     def transfer_playback(self, device_id, force_play=True):
         """ Transfer playback to another device.
@@ -2037,10 +2052,11 @@ class Spotify:
                                 start playing the next song.
         """
         if context_uri is not None and uris is not None:
-            logger.warning("Specify either context uri or uris, not both")
+            _bad_player_argument("start_playback(): specify either context_uri or uris, "
+                                 "not both")
             return
         if uris is not None and not isinstance(uris, list):
-            logger.warning("URIs must be a list")
+            _bad_player_argument("start_playback(): uris must be a list")
             return
         data = {}
         if context_uri is not None:
@@ -2089,7 +2105,7 @@ class Spotify:
                 - device_id - device target for playback
         """
         if not isinstance(position_ms, int):
-            logger.warning("Position_ms must be an integer")
+            _bad_player_argument("seek_track(): position_ms must be an integer")
             return
         return self._put(
             self._append_device_id(
@@ -2105,7 +2121,7 @@ class Spotify:
                 - device_id - device target for playback
         """
         if state not in ["track", "context", "off"]:
-            logger.warning("Invalid state")
+            _bad_player_argument("repeat(): state must be 'track', 'context' or 'off'")
             return
         self._put(
             self._append_device_id(
@@ -2121,10 +2137,11 @@ class Spotify:
                 - device_id - device target for playback
         """
         if not isinstance(volume_percent, int):
-            logger.warning("Volume must be an integer")
+            _bad_player_argument("volume(): volume_percent must be an integer")
             return
         if volume_percent < 0 or volume_percent > 100:
-            logger.warning("Volume must be between 0 and 100, inclusive")
+            _bad_player_argument("volume(): volume_percent must be between 0 and 100, "
+                                 "inclusive")
             return
         self._put(
             self._append_device_id(
@@ -2141,7 +2158,7 @@ class Spotify:
                 - device_id - device target for playback
         """
         if not isinstance(state, bool):
-            logger.warning("state must be a boolean")
+            _bad_player_argument("shuffle(): state must be a boolean")
             return
         state = str(state).lower()
         self._put(
@@ -2155,21 +2172,21 @@ class Spotify:
         return self._get("me/player/queue")
 
     def add_to_queue(self, uri, device_id=None):
-        """ Adds a song to the end of a user's queue
+        """ Adds a track or episode to the end of a user's queue
 
             If device A is currently playing music, and you try to add to the queue
             and pass in the id for device B, you will get a
             'Player command failed: Restriction violated' error
             I therefore recommend leaving device_id as None so that the active device is targeted
 
-            :param uri: song uri, id, or url
+            :param uri: track or episode URI or URL, or a track ID
             :param device_id:
                 the id of a Spotify device.
                 If None, then the active device is used.
 
         """
 
-        uri = self._get_uri("track", uri)
+        uri = self._get_playlist_item_uri(uri)
 
         endpoint = f"me/player/queue?uri={uri}"
 
@@ -2206,14 +2223,22 @@ class Spotify:
             # spotify:user:<username>:playlist:<playlist_id>, so the
             # generic type/id groups are empty for them.
             if uri_match_groups['playlistid'] is not None:
-                if type != 'playlist':
-                    raise SpotifyException(
-                        400, -1, "Unexpected Spotify URI type.")
-                return uri_match_groups['playlistid']
-            if uri_match_groups['type'] != type:
+                uri_type, uri_id = 'playlist', uri_match_groups['playlistid']
+            elif uri_match_groups['userid'] is not None:
+                uri_type, uri_id = 'user', uri_match_groups['userid']
+            else:
+                uri_type, uri_id = uri_match_groups['type'], uri_match_groups['id']
+            if uri_type != type:
                 # TODO change to a ValueError in v3
                 raise SpotifyException(400, -1, "Unexpected Spotify URI type.")
-            return uri_match_groups['id']
+            return uri_id
+
+        if type == 'user':
+            user_url_match = re.search(Spotify._regex_spotify_user_url, id)
+            if user_url_match is not None:
+                return user_url_match['id']
+            if re.search(Spotify._regex_spotify_user_id, id) is not None:
+                return id
 
         url_match = re.search(Spotify._regex_spotify_url, id)
         if url_match is not None:
@@ -2230,6 +2255,11 @@ class Spotify:
         # TODO change to a ValueError in v3
         raise SpotifyException(400, -1, "Unsupported URL / URI.")
 
+    def _replaced(self, name):
+        """True if a subclass, a mock or a patch (on the instance or the class)
+        replaced the 2.x method ``name``, so internal calls keep using it."""
+        return getattr(getattr(self, name), "__func__", None) is not _ORIGINAL_METHODS[name]
+
     def _get_user_id(self, user):
         """Return a user id that is safe to put in a URL path.
 
@@ -2240,8 +2270,31 @@ class Spotify:
             raise SpotifyException(400, -1, f"Invalid user id: {user!r}")
         return urllib.parse.quote(user, safe="")
 
-    def _get_uri(self, type, id):
-        if self._is_uri(id):
+    def _get_uri(self, type, id, also=()):
+        """ The URI for ``id`` (a URI, URL or ID of ``type``). A URI of another
+            type than ``type`` (or ``also``) is still passed on, with a warning:
+            spotipy 3.0 refuses it.
+        """
+        uri_match = re.search(Spotify._regex_spotify_uri, id)
+        if uri_match is not None:
+            if uri_match['playlistid'] is not None:
+                uri_type = 'playlist'
+            elif uri_match['userid'] is not None:
+                uri_type = 'user'
+            else:
+                uri_type = uri_match['type']
+            if uri_type != type and uri_type not in also:
+                expected = " or ".join((type,) + tuple(also))
+
+                def an(word):
+                    return ("an " if word[0] in "aeiou" else "a ") + word
+                _deprecation.warn(
+                    f"Got {an(uri_type)} URI ({id}) where {an(expected)} is expected. "
+                    f"It is passed on as is in spotipy 2.x; spotipy 3.0 raises "
+                    f"SpotifyInvalidURIError. Pass {an(expected)} URI, URL or ID.")
+            if uri_match['playlistid'] is not None:
+                # spotify:user:<username>:playlist:<id> -> spotify:playlist:<id>
+                return "spotify:playlist:" + uri_match['playlistid']
             return id
         else:
             return "spotify:" + type + ":" + self._get_id(type, id)
@@ -2254,17 +2307,18 @@ class Spotify:
         url_match = re.search(Spotify._regex_spotify_url, item)
         if url_match is not None and url_match["type"] == "episode":
             return self._get_uri("episode", item)
-        return self._get_uri("track", item)
+        return self._get_uri("track", item, also=("episode",))
 
     def _is_uri(self, uri):
         return re.search(Spotify._regex_spotify_uri, uri) is not None
 
     def _search_multiple_markets(self, q, limit, offset, type, markets, total):
+        type = _comma_list(type)
         if total and limit > total:
             limit = total
-            warnings.warn(f"limit was auto-adjusted to equal {total} "
-                          f"as it must not be higher than total",
-                          UserWarning)
+            _deprecation.warn(f"limit was auto-adjusted to equal {total} "
+                              f"as it must not be higher than total",
+                              UserWarning)
 
         results = defaultdict(dict)
         item_types = [item_type + "s" for item_type in type.split(",")]
@@ -2340,3 +2394,7 @@ class Spotify:
             endpoint += f'&market={market}'
 
         return self._get(endpoint)
+
+
+# The methods as defined above, saved once so a later class-level patch is detected.
+_ORIGINAL_METHODS = {"me": Spotify.me, "playlist_tracks": Spotify.playlist_tracks}

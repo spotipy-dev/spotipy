@@ -25,6 +25,15 @@ Install or upgrade *Spotipy* with::
 
 You can also obtain the source code from the `Spotipy GitHub repository <https://github.com/spotipy-dev/spotipy>`_.
 
+spotipy 3.0 is coming. Version 2.27 warns about everything that changes; pin
+``spotipy<3`` to stay on 2.x.
+
+.. toctree::
+   :maxdepth: 1
+
+   migrating-to-v3
+   app-tiers
+
 
 Getting Started
 ===============
@@ -72,7 +81,7 @@ To support the **Client Authorization Code Flow** *Spotipy* provides a
 class SpotifyOAuth that can be used to authenticate requests like so::
 
     import spotipy
-    from spotipy.oauth2 import SpotifyOAuth
+    from spotipy import SpotifyOAuth
 
     scope = "user-library-read"
 
@@ -113,10 +122,10 @@ The redirect URI can be any valid URI (it does not need to be accessible)
 such as ``http://example.com`` or ``http://127.0.0.1:9090``.
 
     .. note:: If you choose an `http`-scheme URL, and it's for
-     `127.0.0.1`, **AND** it specifies a port, then spotipy will instantiate
-      a server on the indicated response to receive the access token from the
-      response at the end of the oauth flow [see the code]
-      (https://github.com/spotipy-dev/spotipy/blob/master/spotipy/oauth2.py#L1281-L1287).
+       `127.0.0.1`, **AND** it specifies a port, then spotipy will instantiate
+       a server on the indicated response to receive the access token from the
+       response at the end of the oauth flow (`see the code
+       <https://github.com/spotipy-dev/spotipy/blob/2.x/spotipy/oauth2.py>`_).
 
 
 Client Credentials Flow
@@ -138,19 +147,19 @@ class SpotifyClientCredentials that can be used to authenticate requests like so
 
 
     import spotipy
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     auth_manager = SpotifyClientCredentials()
     sp = spotipy.Spotify(auth_manager=auth_manager)
 
-    playlists = sp.user_playlists('spotify')
-    while playlists:
-        for i, playlist in enumerate(playlists['items']):
-            print(f"{i + 1 + playlists['offset']:4d} {playlist['uri']} {playlist['name']}")
-        if playlists['next']:
-            playlists = sp.next(playlists)
+    albums = sp.artist_albums('spotify:artist:2WX2uTcsvV5OnS0inACecP')
+    while albums:
+        for i, album in enumerate(albums['items']):
+            print(f"{i + 1 + albums['offset']:4d} {album['uri']} {album['name']}")
+        if albums['next']:
+            albums = sp.next(albums)
         else:
-            playlists = None
+            albums = None
 
 
 IDs URIs and URLs
@@ -179,12 +188,12 @@ Tokens are refreshed automatically and stored by default in the project main fol
 As this might not suit everyone's needs, spotipy provides a way to create customized
 cache handlers.
 
-https://github.com/spotipy-dev/spotipy/blob/master/spotipy/cache_handler.py
+https://github.com/spotipy-dev/spotipy/blob/2.x/spotipy/cache_handler.py
 
 The custom cache handler would need to be a class that inherits from the base
 cache handler ``CacheHandler``. The default cache handler ``CacheFileHandler`` is a good example.
 An instance of that new class can then be passed as a parameter when
-creating ``SpotifyOAuth``, ``SpotifyPKCE`` or ``SpotifyImplicitGrant``.
+creating ``SpotifyOAuth`` or ``SpotifyPKCE``.
 The following handlers are available and defined in the URL above.
 
   - ``CacheFileHandler``
@@ -204,12 +213,12 @@ Here is an example of using *Spotipy* to list the
 names of all the albums released by the artist 'Birdy'::
 
     import spotipy
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     birdy_uri = 'spotify:artist:2WX2uTcsvV5OnS0inACecP'
-    spotify = spotipy.Spotify(client_credentials_manager=SpotifyClientCredentials())
+    spotify = spotipy.Spotify(auth_manager=SpotifyClientCredentials())
 
-    results = spotify.artist_albums(birdy_uri, album_type='album')
+    results = spotify.artist_albums(birdy_uri, include_groups='album')
     albums = results['items']
     while results['next']:
         results = spotify.next(results)
@@ -218,21 +227,20 @@ names of all the albums released by the artist 'Birdy'::
     for album in albums:
         print(album['name'])
 
-Here's another example showing how to get 30 second samples and cover art
-for the top 10 tracks for Led Zeppelin::
+Here's another example showing how to get the cover art of Led Zeppelin's
+albums::
 
     import spotipy
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     lz_uri = 'spotify:artist:36QJpDe2go2KgaRleHCDTp'
 
-    spotify = spotipy.Spotify(client_credentials_manager=SpotifyClientCredentials())
-    results = spotify.artist_top_tracks(lz_uri)
+    spotify = spotipy.Spotify(auth_manager=SpotifyClientCredentials())
+    results = spotify.artist_albums(lz_uri, include_groups='album', limit=10)
 
-    for track in results['tracks'][:10]:
-        print('track    : ' + track['name'])
-        print('audio    : ' + track['preview_url'])
-        print('cover art: ' + track['album']['images'][0]['url'])
+    for album in results['items']:
+        print('album    : ' + album['name'])
+        print('cover art: ' + album['images'][0]['url'])
         print()
 
 Finally, here's an example that will get the URL for an artist image given the
@@ -240,7 +248,7 @@ artist's name::
 
     import spotipy
     import sys
-    from spotipy.oauth2 import SpotifyClientCredentials
+    from spotipy import SpotifyClientCredentials
 
     spotify = spotipy.Spotify(auth_manager=SpotifyClientCredentials())
 

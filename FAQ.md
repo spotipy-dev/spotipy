@@ -24,7 +24,7 @@ Solution:
  - Verify that you are signed in with the correct account on https://spotify.com
  - Remove your current token: `rm .cache-{userid}`
  - Request a new token by adding `show_dialog=True` to `spotipy.Spotify(auth_manager=SpotifyOAuth(show_dialog=True))`
- - Check that `spotipy.me()` shows the correct user id
+ - Check that `sp.current_user()` shows the correct user id
 
 ### Why do I get 401 Unauthorized?
 
@@ -66,7 +66,15 @@ There's nothing Spotipy can do to prevent this, but you can follow Spotify's [Ra
 
 #### *Why* is the application not responding?
 Spotipy (or more precisely `urllib3`) has a backoff-retry strategy built in, which is waiting until the rate limit is gone.
-If you want to receive an error instead, then you can pass `retries=0` to `Spotify` like this:
+To get an error instead of a long wait, pass `max_retry_after=` (in seconds). `SpotifyRateLimitError` then tells you how long to wait in `retry_after`:
+```python
+sp = spotipy.Spotify(
+    max_retry_after=60,
+    ...
+)
+```
+
+To never retry at all, pass `retries=0`:
 ```python
 sp = spotipy.Spotify(
     retries=0,

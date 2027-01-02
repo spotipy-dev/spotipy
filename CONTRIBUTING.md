@@ -62,6 +62,14 @@ Sort them automatically with:
 
     isort .
 
+### Reporting issues with an AI assistant
+
+If an AI assistant helped you find or write up a problem:
+- Search the existing issues (and the Spotify quirks page in the docs, once published) first; the problem may already be known.
+- A human must read the report, re-run the reproduction and confirm it before filing.
+- Say in the issue that it was AI-assisted.
+- File one problem per issue.
+
 ### Changelog
 
 Don't forget to add a short description of your change in the [CHANGELOG](CHANGELOG.md)
@@ -83,6 +91,6 @@ Don't forget to add a short description of your change in the [CHANGELOG](CHANGE
 
 - Commit changes
 - Push tag to trigger PyPI build & release workflow
-- Create github release <https://github.com/plamere/spotipy/releases> with the changelog content
+- Create github release <https://github.com/spotipy-dev/spotipy/releases> with the changelog content
    for the version and a short name that describes the main addition
 - Verify doc uses latest <https://readthedocs.org/projects/spotipy/>

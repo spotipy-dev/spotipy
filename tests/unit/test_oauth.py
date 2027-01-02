@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import os
@@ -6,7 +7,8 @@ import unittest
 import unittest.mock as mock
 import urllib.parse as urllibparse
 
-from spotipy import SpotifyImplicitGrant, SpotifyOAuth, SpotifyPKCE
+from spotipy import (SpotifyImplicitGrant, SpotifyOAuth, SpotifyPKCE,
+                     SpotipyV3Warning)
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.oauth2 import (SpotifyClientCredentials, SpotifyOauthError,
                             SpotifyStateError)
@@ -79,7 +81,8 @@ class OAuthCacheTest(_TmpCache, unittest.TestCase):
 
         spot = _make_oauth(scope, self.path)
         cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
-        cached_tok_legacy = spot.get_cached_token()
+        with self.assertWarns(SpotipyV3Warning):
+            cached_tok_legacy = spot.get_cached_token()
 
         self.assertEqual(cached_tok, tok)
         self.assertIsNotNone(cached_tok_legacy)
@@ -146,7 +149,8 @@ class OAuthCacheTest(_TmpCache, unittest.TestCase):
         tok = _make_fake_token(1, 1, "playlist-modify-private")
         spot = SpotifyOAuth("CLID", "CLISEC", "REDIR", "STATE",
                             "playlist-modify-private", self.path)
-        spot._save_token_info(tok)
+        with self.assertWarns(SpotipyV3Warning):
+            spot._save_token_info(tok)
         self.assertEqual(self.read_cache(), tok)
 
     def test_cache_handler(self):
@@ -212,15 +216,26 @@ class TestSpotifyOAuthGetAuthorizeUrl(unittest.TestCase):
 
 class TestSpotifyOAuthGetAuthResponseInteractive(unittest.TestCase):
 
+    def setUp(self):
+        # The login prints the redirect URI to stderr; keep it out of the output.
+        redirect = contextlib.redirect_stderr(io.StringIO())
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
+
+    @patch('spotipy.oauth2.secrets.token_urlsafe', return_value="generated")
     @patch('spotipy.oauth2.webbrowser')
     @patch(
         'spotipy.oauth2.SpotifyOAuth._get_user_input',
-        return_value="redir.io?code=abcde"
+        return_value="redir.io?code=abcde&state=generated"
     )
-    def test_get_auth_response_without_state(self, webbrowser_mock, get_user_input_mock):
+    def test_get_auth_response_without_state(self, get_user_input_mock, webbrowser_mock,
+                                             token_mock):
+        # No state given: spotipy generates one for its own login and checks it.
         oauth = SpotifyOAuth("CLID", "CLISEC", "redir.io")
         code = oauth.get_auth_response()
         self.assertEqual(code, "abcde")
+        self.assertIn("state=generated", webbrowser_mock.open.call_args[0][0])
+        self.assertIsNone(oauth.state)
 
     @patch('spotipy.oauth2.webbrowser')
     @patch(
@@ -244,6 +259,47 @@ class TestSpotifyOAuthGetAuthResponseInteractive(unittest.TestCase):
             oauth.get_auth_response()
 
 
+class TestPastedRedirectStateCompat(unittest.TestCase):
+    """A pasted redirect URL without a state still works in 2.x, with a warning."""
+
+    def setUp(self):
+        redirect = contextlib.redirect_stderr(io.StringIO())
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
+
+    def _login(self, auth_class, pasted, **kwargs):
+        if auth_class is SpotifyOAuth:
+            auth = auth_class("CLID", "CLISEC", "redir.io", **kwargs)
+            login = auth.get_auth_response
+        else:
+            auth = auth_class("CLID", "redir.io", **kwargs)
+            login = auth._get_auth_response
+        with patch('spotipy.oauth2.webbrowser'), \
+                patch.object(auth_class, "_get_user_input", return_value=pasted):
+            return login(open_browser=False)
+
+    def test_missing_state_is_accepted_with_a_warning(self):
+        for auth_class in (SpotifyOAuth, SpotifyPKCE):
+            with self.subTest(auth_class=auth_class.__name__):
+                with self.assertWarns(SpotipyV3Warning) as warned:
+                    code = self._login(auth_class, "redir.io?code=abcde")
+                self.assertEqual(code, "abcde")
+                self.assertIn("no `state`", str(warned.warning))
+
+    def test_wrong_state_still_raises(self):
+        for auth_class in (SpotifyOAuth, SpotifyPKCE):
+            with self.subTest(auth_class=auth_class.__name__):
+                with self.assertRaises(SpotifyStateError):
+                    self._login(auth_class, "redir.io?code=abcde&state=forged")
+
+    def test_missing_state_raises_when_caller_set_one(self):
+        # 2.26 behaviour: an explicit state= must come back.
+        for auth_class in (SpotifyOAuth, SpotifyPKCE):
+            with self.subTest(auth_class=auth_class.__name__):
+                with self.assertRaises(SpotifyStateError):
+                    self._login(auth_class, "redir.io?code=abcde", state="wxyz")
+
+
 class TestSpotifyClientCredentials(unittest.TestCase):
 
     def test_spotify_client_credentials_get_access_token(self):
@@ -262,9 +318,11 @@ class ImplicitGrantCacheTest(_TmpCache, unittest.TestCase):
         self.write_cache(tok)
         is_token_expired.return_value = False
 
-        spot = _make_implicitgrantauth(scope, self.path)
+        with self.assertWarns(SpotipyV3Warning):
+            spot = _make_implicitgrantauth(scope, self.path)
         self.assertEqual(spot.cache_handler.get_cached_token(), tok)
-        self.assertIsNotNone(spot.get_cached_token())
+        with self.assertWarns(SpotipyV3Warning):
+            self.assertIsNotNone(spot.get_cached_token())
 
     @patch.object(SpotifyImplicitGrant, "is_token_expired", DEFAULT)
     def test_expired_token_returns_none(self, is_token_expired):
@@ -273,7 +331,8 @@ class ImplicitGrantCacheTest(_TmpCache, unittest.TestCase):
         expired_tok = _make_fake_token(0, None, scope)
         self.write_cache(expired_tok)
 
-        spot = _make_implicitgrantauth(scope, self.path)
+        with self.assertWarns(SpotipyV3Warning):
+            spot = _make_implicitgrantauth(scope, self.path)
         cached_tok = spot.validate_token(spot.cache_handler.get_cached_token())
 
         is_token_expired.assert_called_with(expired_tok)
@@ -284,28 +343,33 @@ class ImplicitGrantCacheTest(_TmpCache, unittest.TestCase):
         self.write_cache(_make_fake_token(1, 1, "playlist-modify-public"))
         is_token_expired.return_value = False
 
-        spot = _make_implicitgrantauth("playlist-modify-private", self.path)
+        with self.assertWarns(SpotipyV3Warning):
+            spot = _make_implicitgrantauth("playlist-modify-private", self.path)
         self.assertIsNone(spot.validate_token(spot.cache_handler.get_cached_token()))
 
     def test_saves_to_cache_path(self):
         tok = _make_fake_token(1, 1, "playlist-modify-private")
-        spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE",
-                                    "playlist-modify-private", self.path)
+        with self.assertWarns(SpotipyV3Warning):
+            spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE",
+                                        "playlist-modify-private", self.path)
         spot.cache_handler.save_token_to_cache(tok)
         self.assertEqual(self.read_cache(), tok)
 
     def test_saves_to_cache_path_legacy(self):
         tok = _make_fake_token(1, 1, "playlist-modify-private")
-        spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE",
-                                    "playlist-modify-private", self.path)
-        spot._save_token_info(tok)
+        with self.assertWarns(SpotipyV3Warning):
+            spot = SpotifyImplicitGrant("CLID", "REDIR", "STATE",
+                                        "playlist-modify-private", self.path)
+        with self.assertWarns(SpotipyV3Warning):
+            spot._save_token_info(tok)
         self.assertEqual(self.read_cache(), tok)
 
 
 class TestSpotifyImplicitGrant(unittest.TestCase):
 
     def test_get_authorize_url_doesnt_pass_state_by_default(self):
-        auth = SpotifyImplicitGrant("CLID", "REDIR")
+        with self.assertWarns(SpotipyV3Warning):
+            auth = SpotifyImplicitGrant("CLID", "REDIR")
 
         url = auth.get_authorize_url()
 
@@ -315,7 +379,8 @@ class TestSpotifyImplicitGrant(unittest.TestCase):
 
     def test_get_authorize_url_passes_state_from_constructor(self):
         state = "STATE"
-        auth = SpotifyImplicitGrant("CLID", "REDIR", state)
+        with self.assertWarns(SpotipyV3Warning):
+            auth = SpotifyImplicitGrant("CLID", "REDIR", state)
 
         url = auth.get_authorize_url()
 
@@ -325,7 +390,8 @@ class TestSpotifyImplicitGrant(unittest.TestCase):
 
     def test_get_authorize_url_passes_state_from_func_call(self):
         state = "STATE"
-        auth = SpotifyImplicitGrant("CLID", "REDIR", "NOT STATE")
+        with self.assertWarns(SpotipyV3Warning):
+            auth = SpotifyImplicitGrant("CLID", "REDIR", "NOT STATE")
 
         url = auth.get_authorize_url(state=state)
 
@@ -334,7 +400,8 @@ class TestSpotifyImplicitGrant(unittest.TestCase):
         self.assertEqual(parsed_qs['state'][0], state)
 
     def test_get_authorize_url_does_not_show_dialog_by_default(self):
-        auth = SpotifyImplicitGrant("CLID", "REDIR")
+        with self.assertWarns(SpotipyV3Warning):
+            auth = SpotifyImplicitGrant("CLID", "REDIR")
 
         url = auth.get_authorize_url()
 
@@ -343,7 +410,8 @@ class TestSpotifyImplicitGrant(unittest.TestCase):
         self.assertNotIn('show_dialog', parsed_qs)
 
     def test_get_authorize_url_shows_dialog_when_requested(self):
-        auth = SpotifyImplicitGrant("CLID", "REDIR", show_dialog=True)
+        with self.assertWarns(SpotipyV3Warning):
+            auth = SpotifyImplicitGrant("CLID", "REDIR", show_dialog=True)
 
         url = auth.get_authorize_url()
 
@@ -374,7 +442,8 @@ class SpotifyPKCECacheTest(_TmpCache, unittest.TestCase):
 
         spot = _make_pkceauth(scope, self.path)
         self.assertEqual(spot.cache_handler.get_cached_token(), tok)
-        self.assertIsNotNone(spot.get_cached_token())
+        with self.assertWarns(SpotipyV3Warning):
+            self.assertIsNotNone(spot.get_cached_token())
         self.assertEqual(refresh_access_token.call_count, 0)
 
     @patch.multiple(SpotifyPKCE,
@@ -410,7 +479,8 @@ class SpotifyPKCECacheTest(_TmpCache, unittest.TestCase):
     def test_saves_to_cache_path_legacy(self):
         tok = _make_fake_token(1, 1, "playlist-modify-private")
         spot = SpotifyPKCE("CLID", "REDIR", "STATE", "playlist-modify-private", self.path)
-        spot._save_token_info(tok)
+        with self.assertWarns(SpotipyV3Warning):
+            spot._save_token_info(tok)
         self.assertEqual(self.read_cache(), tok)
 
 

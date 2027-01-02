@@ -29,7 +29,7 @@ setup(
     author_email="paul@echonest.com",
     url='https://spotipy.readthedocs.org/',
     project_urls={
-        'Source': 'https://github.com/plamere/spotipy',
+        'Source': 'https://github.com/spotipy-dev/spotipy',
     },
     python_requires='>=3.8',
     install_requires=[

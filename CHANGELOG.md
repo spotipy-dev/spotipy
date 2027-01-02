@@ -8,15 +8,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 Add your changes below.
 
+2.27 prepares for 3.0. Nothing is removed; a few behaviours change, listed under "Behaviour changes". See the [3.0 migration guide](https://spotipy.readthedocs.io/en/latest/migrating-to-v3.html).
+Run your code with warnings shown: every `SpotipyV3Warning` names what to use instead.
+
 ### Added
+- `get_token_info()` on `SpotifyClientCredentials`, `SpotifyOAuth` and `SpotifyPKCE`: returns the token dict. In 3.0, `get_access_token()` returns only the token string.
+- `SpotifyOAuthError`, the same class as `SpotifyOauthError`, spelled like `SpotifyOAuth`. Both names keep working.
+- Docs: "Endpoints and app tiers", listing which methods Spotify refuses on Personal-tier apps (tested live) and which fields newer Personal apps don't receive.
+- `spotipy.SpotipyV3Warning` (a `FutureWarning`, so shown by default): emitted for everything that changes or is removed in spotipy 3.0. It points at your line and names the replacement.
+- A one-time "spotipy 3.0 is coming" notice, logged at WARNING (not a Python warning) when the first `Spotify` client is created. Set `SPOTIPY_NO_V3_NOTICE=1` to hide it.
+- `SpotifyOAuth` and `SpotifyPKCE` default to the redirect URI `http://127.0.0.1:8080/callback` when neither `redirect_uri=` nor `SPOTIPY_REDIRECT_URI` is set (before, this raised). An empty `SPOTIPY_REDIRECT_URI` is not replaced by the default.
+- Before a login opens the browser, spotipy prints the exact redirect URI to stderr and where to register it. If the port is busy, the error says how to pick another (keeping your path, and never a port above 65535).
+- `auth_timeout=` on `SpotifyOAuth` and `SpotifyPKCE`: stop waiting for the browser login after that many seconds. The default, `None`, waits forever as before.
+- When `state` isn't given, the logins spotipy runs itself (local server, pasted URL) send and check a random `state`, masked in spotipy's log lines (`SpotifyImplicitGrant` masks it too). Web apps that call `get_access_token(code=...)` are unaffected.
+- `Spotify(max_retry_after=...)`: on a 429 whose `Retry-After` is longer, raise the new `SpotifyRateLimitError` (a `SpotifyException` with `.retry_after`) instead of sleeping. The default, `None`, keeps sleeping as before.
+- `market=` on `artist_albums()` and `artist_top_tracks()`, replacing `country=` (appended last, so positional calls are unchanged). Passing both raises `TypeError`.
+- `get_token_info(login=False)` on `SpotifyOAuth` and `SpotifyPKCE`: returns the cached token (refreshed if expired), or `None` when the user isn't logged in (or removed the app's access), without opening a browser. `SpotifyClientCredentials.get_token_info()` accepts `login=` too.
+- `search(include_external="audio")`, Spotify's parameter for externally hosted audio (from Niko's `feature/refresh-endpoints` branch).
+
+### Changed
+- `SpotipyV3Warning` for the 3.0 clean-ups: `get_access_token()` relying on its dict return (use `get_token_info()`, or `as_dict=False`), `me()` (use `current_user()`), `search_markets()` (use `search(..., market=...)`), reading `SpotifyException.code` (use `http_status`), and `SpotifyPKCE.get_pkce_handshake_parameters()` (not needed).
+- `artist_top_tracks`, `user`, `user_playlists`, `new_releases`, `category` and `categories` no longer warn "deprecated by Spotify": Spotify doesn't deprecate them, it limits them to Business-tier apps and to Personal apps created before Feb 2026. The methods are unchanged. The 8 endpoints Spotify does deprecate keep their warning. See the new "Endpoints and app tiers" docs page.
+- The local login server wakes up every second, so Ctrl+C works on Windows (#957), and it keeps waiting through stray requests such as `/favicon.ico`.
+- The local login server drops a silent connection after 5 s instead of blocking on it.
+- Warnings for Spotify-deprecated endpoints (`audio_features`, `recommendations`, `featured_playlists`, ...) stay `DeprecationWarning` and now say "deprecated by Spotify and may stop working; this method remains available in spotipy 3.0".
+- Every warning spotipy raises itself (`SpotipyV3Warning`, and the deprecated-by-Spotify `DeprecationWarning`) now points at your code (correct `stacklevel`) instead of into spotipy.
+- `Spotify(client_credentials_manager=...)` and `Spotify(oauth_manager=...)` emit `SpotipyV3Warning`: use `auth_manager=`.
+- `country=` on `artist_albums()`/`artist_top_tracks()` and `artist_albums(album_type=...)` emit `SpotipyV3Warning`.
+- The 12 alias methods (`playlist_tracks` and the `user_playlist*` aliases), `user_playlist_create`, `user_playlist(user)` without a playlist ID and `user_playlist_remove_specific_occurrences_of_tracks` emit `SpotipyV3Warning` naming the replacement.
+- `SpotifyImplicitGrant(...)`, `util.prompt_for_user_token()` and `get_cached_token()`/`_save_token_info()` on auth managers emit `SpotipyV3Warning`.
+- A `localhost` or non-loopback `http://` redirect URI emits `SpotipyV3Warning` when `SpotifyOAuth`/`SpotifyPKCE` is created (it used to be a log line at login).
+- A URI of another type passed to a method that sends URIs (for example an album URI to `current_user_saved_tracks_add()`) emits `SpotipyV3Warning`: it is still sent in 2.x, and refused in 3.0. Tracks and episodes stay interchangeable in the playlist item methods and `add_to_queue()`.
+- `SpotifyClientCredentials` writing its default cache file emits `SpotipyV3Warning` once per process: 3.0 keeps these tokens in memory (pass `cache_handler=MemoryCacheHandler()` to switch now).
+- `SpotipyV3Warning` when `get_access_token(code)` or `get_token_info(code)` ignores the `code` because a token is cached. In an app with several users that token can belong to someone else, so 3.0 always exchanges the `code`; pass `check_cache=False` to do that now.
+- `SpotipyV3Warning` for more 3.0 clean-ups: `current_user_playing_track()` (use `currently_playing()`, the same endpoint), `current_user_saved_items()` skipping an item that isn't a URI and `playlist_change_details()` ignoring a value of the wrong type (3.0 raises), and `audio_features()`, which returns Spotify's `{"audio_features": [...]}` in 3.0, like `tracks()`.
+- Removed stale warnings: `cache_path=`/`username=` on the auth managers (they stay in 3.0).
+- Retrying a POST/PUT/DELETE after a 5xx emits `SpotipyV3Warning` once per process: 3.0 retries 5xx for GET only.
+- Invalid player arguments (`start_playback`, `seek_track`, `repeat`, `volume`, `shuffle`) are still ignored, and now emit `SpotipyV3Warning` (in place of the log line): 3.0 raises `ValueError`.
+- Sleeping more than 60 s for a `Retry-After` on a 429 emits `SpotipyV3Warning` once per process: 3.0 raises `SpotifyRateLimitError` instead.
+- The "Retry will occur after" log line appears only when a retry really happens, not when `SpotifyRateLimitError` is raised or the retries are used up.
+- A `CacheHandler` subclass that doesn't implement both `get_cached_token` and `save_token_to_cache` emits `SpotipyV3Warning` when the class is defined, and so do `RedisCacheHandler`/`MemcacheCacheHandler` without `key=`.
+
+### Behaviour changes
+- `artist_top_tracks(country=None)` (an explicit `None`, which sent no market before) now sends `US`, like the default.
+- `SpotifyOAuth()` and `SpotifyPKCE()` without any redirect URI (no `redirect_uri=`, no `SPOTIPY_REDIRECT_URI`) no longer raise: they use `http://127.0.0.1:8080/callback`.
+- The logins spotipy runs itself (local server, pasted URL) now send a random `state` and check it when the browser comes back, unless you passed your own `state`. A login that comes back with no `state` at all (a pasted URL, or the local callback after you opened your own `get_authorize_url()`) is still accepted, with a `SpotipyV3Warning` (3.0 refuses it); a different `state` raises `SpotifyStateError`.
+- A login now prints the redirect URI, the login URL and a "Waiting for authentication..." line to stderr. The login URL in the logs has its `state` masked, so use the printed one.
+- `DeprecationWarning`s for Spotify-deprecated endpoints now point at your code instead of into spotipy, so Python shows them in plain scripts (it hides `DeprecationWarning`s raised outside `__main__`).
+- A subclass that overrides `get_authorize_url()` or `_open_auth_url()` without a `state` parameter keeps the 2.26 login (no generated `state`) and gets a `SpotipyV3Warning`: spotipy 3.0 passes `state` to both, so the override must accept it.
+- If you subclass `SpotifyOAuth`/`SpotifyPKCE`/`SpotifyImplicitGrant` and override `get_authorize_url` or `_open_auth_url` with a `state` parameter, forward it (for example to `super()`): the logins spotipy runs itself now pass a generated `state` and check it on the callback, so an override that drops it makes the login fail with `SpotifyStateError`. Test mocks of these methods now receive the `state` argument too.
 
 ### Fixed
-- `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type."
-
-- Accept legacy `spotify:user:<username>:playlist:<id>` URIs when a playlist ID is expected.
-- `SpotifyOAuth` stores the scopes that Spotify reports for a token, as `SpotifyPKCE` does, instead of the scopes that the current app asked for. Before, when an app that needs fewer scopes refreshed a shared cached token, the other apps had to log in again.
-- Remove trailing slashes from `album_tracks`, `show_episodes`, and `me` endpoints.
-### Removed
+- `get_access_token(code)` and `get_token_info(code)` exchange the `code` when the cached refresh token was revoked, instead of raising `invalid_grant` (#711).
+- `additional_types=` accepts a string as well as a list in `playlist()`, `playlist_items()`, `current_playback()` and `currently_playing()`. A string such as `"episode"` was sent as `e,p,i,s,o,d,e`, and a list given to the last two was sent as repeated parameters. `include_groups=` on `artist_albums()` and `type=` on `search()` and `search_markets()` accept a list too.
+- Docs import from `spotipy` directly (`from spotipy import SpotifyOAuth`), which works in 2.x and 3.0. The `spotipy.oauth2` and `spotipy.cache_handler` modules are removed in 3.0.
+- `current_user_unfollow_playlist()` and `current_user_saved_episodes_contains()` now use the `/me/library` endpoints, like the other library methods since 2.26.0.
+- `playlist_add_items()`, `playlist_replace_items()`, `playlist_remove_all_occurrences_of_items()` and `playlist_remove_specific_occurrences_of_items()` accept episode URLs instead of raising "Unexpected Spotify URL type." (#1258)
+- Legacy `spotify:user:<username>:playlist:<id>` URIs are accepted where a playlist ID is expected (#1256), also when the username contains `.`, `-` or `_`. Methods that send URIs send them as `spotify:playlist:<id>`.
+- `add_to_queue()` accepts episode URLs (a bare ID is still taken as a track).
+- `current_user_following_users()`, `user_follow_users()` and `user_unfollow_users()` accept `spotify:user:` URIs, as documented, and usernames with `.`, `-` or `_` (older accounts) in every form.
+- `SpotifyOAuth` stores the scopes that Spotify reports for a token, as `SpotifyPKCE` does, instead of the scopes that the current app asked for. Before, when an app that needs fewer scopes refreshed a shared cached token, the other apps had to log in again (#1260).
+- `album_tracks()`, `show_episodes()`, `me()` and `current_user()` no longer add a trailing slash to the URL (#1263).
 
 ## [2.26.1] - 2026-12-28
 

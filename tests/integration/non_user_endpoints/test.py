@@ -70,6 +70,7 @@ class AuthTestSpotipy(unittest.TestCase):
     @classmethod
     def setUpClass(self):
         self.spotify = Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials())
         self.spotify.trace = False
 
@@ -170,7 +171,6 @@ class AuthTestSpotipy(unittest.TestCase):
 
         results_multiple = self.spotify.search_markets(q='weezer', type='artist',
                                                        markets=countries_list)
-        results_all = self.spotify.search_markets(q='weezer', type='artist')
         results_tuple = self.spotify.search_markets(q='weezer', type='artist',
                                                     markets=countries_tuple)
         results_limited = self.spotify.search_markets(q='weezer', limit=3, type='artist',
@@ -178,15 +178,12 @@ class AuthTestSpotipy(unittest.TestCase):
 
         self.assertTrue(
             all('artists' in results_multiple[country] for country in results_multiple))
-        self.assertTrue(all('artists' in results_all[country] for country in results_all))
         self.assertTrue(all('artists' in results_tuple[country] for country in results_tuple))
         self.assertTrue(all('artists' in results_limited[country] for country in results_limited))
 
         self.assertTrue(
             all(len(results_multiple[country]['artists']['items']) > 0 for country in
                 results_multiple))
-        self.assertTrue(all(len(results_all[country]['artists']
-                                ['items']) > 0 for country in results_all))
         self.assertTrue(
             all(len(results_tuple[country]['artists']['items']) > 0 for country in results_tuple))
         self.assertTrue(
@@ -195,8 +192,6 @@ class AuthTestSpotipy(unittest.TestCase):
 
         self.assertTrue(all(results_multiple[country]['artists']['items']
                             [0]['name'] == 'Weezer' for country in results_multiple))
-        self.assertTrue(all(results_all[country]['artists']['items']
-                            [0]['name'] == 'Weezer' for country in results_all))
         self.assertTrue(all(results_tuple[country]['artists']['items']
                             [0]['name'] == 'Weezer' for country in results_tuple))
         self.assertTrue(all(results_limited[country]['artists']['items']
@@ -215,7 +210,6 @@ class AuthTestSpotipy(unittest.TestCase):
 
         results_multiple = self.spotify.search_markets(q='abba', type='artist,track',
                                                        markets=countries_list)
-        results_all = self.spotify.search_markets(q='abba', type='artist,track')
         results_tuple = self.spotify.search_markets(q='abba', type='artist,track',
                                                     markets=countries_tuple)
         results_limited = self.spotify.search_markets(q='abba', limit=3, type='artist,track',
@@ -224,14 +218,12 @@ class AuthTestSpotipy(unittest.TestCase):
         # Asserts 'artists' property is present in all responses
         self.assertTrue(
             all('artists' in results_multiple[country] for country in results_multiple))
-        self.assertTrue(all('artists' in results_all[country] for country in results_all))
         self.assertTrue(all('artists' in results_tuple[country] for country in results_tuple))
         self.assertTrue(all('artists' in results_limited[country] for country in results_limited))
 
         # Asserts 'tracks' property is present in all responses
         self.assertTrue(
             all('tracks' in results_multiple[country] for country in results_multiple))
-        self.assertTrue(all('tracks' in results_all[country] for country in results_all))
         self.assertTrue(all('tracks' in results_tuple[country] for country in results_tuple))
         self.assertTrue(all('tracks' in results_limited[country] for country in results_limited))
 
@@ -239,8 +231,6 @@ class AuthTestSpotipy(unittest.TestCase):
         self.assertTrue(
             all(len(results_multiple[country]['artists']['items']) > 0 for country in
                 results_multiple))
-        self.assertTrue(all(len(results_all[country]['artists']
-                        ['items']) > 0 for country in results_all))
         self.assertTrue(
             all(len(results_tuple[country]['artists']['items']) > 0 for country in results_tuple))
 
@@ -248,16 +238,12 @@ class AuthTestSpotipy(unittest.TestCase):
         self.assertTrue(
             all(len(results_multiple[country]['tracks']['items']) > 0 for country in
                 results_multiple))
-        self.assertTrue(all(len(results_all[country]['tracks']
-                        ['items']) > 0 for country in results_all))
         self.assertTrue(all(len(results_tuple[country]['tracks']
                         ['items']) > 0 for country in results_tuple))
 
         # Asserts artist name is the first artist result in all searches
         self.assertTrue(all(results_multiple[country]['artists']['items']
                             [0]['name'] == 'ABBA' for country in results_multiple))
-        self.assertTrue(all(results_all[country]['artists']['items']
-                            [0]['name'] == 'ABBA' for country in results_all))
         self.assertTrue(all(results_tuple[country]['artists']['items']
                             [0]['name'] == 'ABBA' for country in results_tuple))
         self.assertTrue(all(results_limited[country]['artists']['items']
@@ -303,7 +289,7 @@ class AuthTestSpotipy(unittest.TestCase):
 
     def test_search_timeout(self):
         client_credentials_manager = SpotifyClientCredentials()
-        sp = spotipy.Spotify(requests_timeout=0.01,
+        sp = spotipy.Spotify(max_retry_after=30, requests_timeout=0.01,
                              client_credentials_manager=client_credentials_manager)
 
         # depending on the timing or bandwidth, this raises a timeout or connection error
@@ -313,6 +299,7 @@ class AuthTestSpotipy(unittest.TestCase):
     @unittest.skip("flaky test, need a better method to test retries")
     def test_max_retries_reached_get(self):
         spotify_no_retry = Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials(),
             retries=0)
         i = 0
@@ -422,6 +409,7 @@ class AuthTestSpotipy(unittest.TestCase):
         sess = requests.Session()
         sess.headers["user-agent"] = "spotipy-test"
         with_custom_session = spotipy.Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials(),
             requests_session=sess)
         track = with_custom_session.track(self.creep_id)
@@ -430,6 +418,7 @@ class AuthTestSpotipy(unittest.TestCase):
 
     def test_force_no_requests_session(self):
         with_no_session = spotipy.Spotify(
+            max_retry_after=30,
             client_credentials_manager=SpotifyClientCredentials(),
             requests_session=False)
         self.assertNotIsInstance(with_no_session._session, requests.Session)

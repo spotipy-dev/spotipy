@@ -9,7 +9,16 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    # Only bump when a new release falls outside the allowed range: raising a
+    # minimum (e.g. redis>=3.5.3) would drop Python versions for every user.
+    versioning-strategy: increase-if-necessary
+    groups:
+      pip:
+        patterns: ["*"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -2,6 +2,8 @@ import os
 import unittest
 from unittest.mock import patch
 
+import requests
+
 from spotipy import CLIENT_CREDS_ENV_VARS as CCEV
 from spotipy import (Spotify, SpotifyException, SpotifyImplicitGrant,
                      SpotifyPKCE, prompt_for_user_token)
@@ -49,8 +51,8 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
 
         token = prompt_for_user_token(cls.username, scope=scope)
 
-        cls.spotify = Spotify(auth=token)
-        cls.spotify_no_retry = Spotify(auth=token, retries=0)
+        cls.spotify = Spotify(max_retry_after=30, auth=token)
+        cls.spotify_no_retry = Spotify(max_retry_after=30, auth=token, retries=0)
         cls.new_playlist_name = 'spotipy-playlist-test'
         cls.new_playlist = helpers.get_spotify_playlist(
             cls.spotify, cls.new_playlist_name, cls.username) or \
@@ -87,22 +89,20 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         self.assertGreaterEqual(len(playlists['items']), 1)
         self.assertLessEqual(len(playlists['items']), 10)
 
-    @unittest.skip("DELETE /playlists/{id}/followers is gone for Personal-tier apps "
-                   "(2.27 moves unfollowing to /me/library)")
     def test_current_user_follow_playlist(self):
         playlist_to_follow_id = '4erXB04MxwRAVqcUEpu30O'
-        self.spotify.current_user_follow_playlist(playlist_to_follow_id)
-        follows = self.spotify.playlist_is_following(
-            playlist_to_follow_id, [self.username])
-
-        self.assertTrue(len(follows) == 1, 'proper follows length')
-        self.assertTrue(follows[0], 'is following')
+        uri = 'spotify:playlist:' + playlist_to_follow_id
+        try:
+            self.spotify.current_user_follow_playlist(playlist_to_follow_id)
+        except SpotifyException as e:
+            # Spotify quirk (checked 28 Dec 2026): following a playlist through
+            # /me/library returns 500 although the follow succeeds.
+            self.assertEqual(e.http_status, 500)
+        # Check through /me/library: playlist_is_following(user_ids=...) is
+        # Business-tier only since Feb 2026.
+        self.assertEqual(self.spotify.current_user_saved_items([uri]), [True])
         self.spotify.current_user_unfollow_playlist(playlist_to_follow_id)
-
-        follows = self.spotify.playlist_is_following(
-            playlist_to_follow_id, [self.username])
-        self.assertTrue(len(follows) == 1, 'proper follows length')
-        self.assertFalse(follows[0], 'is no longer following')
+        self.assertEqual(self.spotify.current_user_saved_items([uri]), [False])
 
     def test_playlist_replace_items(self):
         # add tracks to playlist
@@ -203,11 +203,14 @@ class SpotipyPlaylistApiTest(unittest.TestCase):
         dog_base64 = helpers.get_as_base64(large_image)
         try:
             self.spotify.playlist_upload_cover_image(self.new_playlist_uri, dog_base64)
-        except Exception as e:
-            self.assertIsInstance(e, SpotifyException)
+        except SpotifyException as e:
             self.assertEqual(e.http_status, 413)
             return
-        self.fail()
+        except requests.exceptions.ConnectionError:
+            # Spotify sometimes drops the connection on an oversized upload
+            # instead of answering 413 (seen in CI, 28 Dec 2026).
+            return
+        self.fail("an oversized cover image was accepted")
 
     @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_deprecated_starred(self):
@@ -252,7 +255,7 @@ class SpotipyLibraryApiTests(unittest.TestCase):
 
         token = prompt_for_user_token(cls.username, scope=scope)
 
-        cls.spotify = Spotify(auth=token)
+        cls.spotify = Spotify(max_retry_after=30, auth=token)
 
     def test_track_bad_id(self):
         with self.assertRaises(SpotifyException):
@@ -305,7 +308,6 @@ class SpotipyLibraryApiTests(unittest.TestCase):
         resp = self.spotify.current_user_saved_albums_contains(self.album_ids)
         self.assertEqual(resp, [False, False])
 
-    @unittest.skip(REMOVED_FOR_PERSONAL + " (/me/episodes/contains; 2.27 moves it to /me/library)")
     def test_current_user_saved_episodes(self):
         # Add
         self.spotify.current_user_saved_episodes_add(self.episode_ids)
@@ -342,7 +344,7 @@ class SpotipyUserApiTests(unittest.TestCase):
 
         token = prompt_for_user_token(cls.username, scope=scope)
 
-        cls.spotify = Spotify(auth=token)
+        cls.spotify = Spotify(max_retry_after=30, auth=token)
 
     @unittest.skip(REMOVED_FOR_PERSONAL)
     def test_basic_user_profile(self):
@@ -374,7 +376,7 @@ class SpotipyBrowseApiTests(unittest.TestCase):
     def setUpClass(cls):
         username = os.getenv(CCEV['client_username'])
         token = prompt_for_user_token(username)
-        cls.spotify = Spotify(auth=token)
+        cls.spotify = Spotify(max_retry_after=30, auth=token)
 
     def test_category(self):
         rock_cat_id = '0JQ5DAqbMKFDXXwE9BDJAr'
@@ -438,7 +440,7 @@ class SpotipyFollowApiTests(unittest.TestCase):
 
         token = prompt_for_user_token(cls.username, scope=scope)
 
-        cls.spotify = Spotify(auth=token)
+        cls.spotify = Spotify(max_retry_after=30, auth=token)
 
     def test_current_user_follows(self):
         response = self.spotify.current_user_followed_artists()
@@ -493,7 +495,7 @@ class SpotipyPlayerApiTests(unittest.TestCase):
 
         token = prompt_for_user_token(cls.username, scope=scope)
 
-        cls.spotify = Spotify(auth=token)
+        cls.spotify = Spotify(max_retry_after=30, auth=token)
 
     def test_devices(self):
         # No devices playing by default
@@ -517,7 +519,7 @@ class SpotipyImplicitGrantTests(unittest.TestCase):
         )
         auth_manager = SpotifyImplicitGrant(scope=scope,
                                             cache_path=".cache-implicittest")
-        cls.spotify = Spotify(auth_manager=auth_manager)
+        cls.spotify = Spotify(max_retry_after=30, auth_manager=auth_manager)
 
     def test_current_user(self):
         c_user = self.spotify.current_user()
@@ -535,7 +537,7 @@ class SpotifyPKCETests(unittest.TestCase):
             'user-follow-modify '
         )
         auth_manager = SpotifyPKCE(scope=scope, cache_path=".cache-pkcetest")
-        cls.spotify = Spotify(auth_manager=auth_manager)
+        cls.spotify = Spotify(max_retry_after=30, auth_manager=auth_manager)
 
     def test_current_user(self):
         c_user = self.spotify.current_user()
@@ -547,7 +549,7 @@ class SpotifyQueueApiTests(unittest.TestCase):
 
     @classmethod
     def setUp(self):
-        self.spotify = Spotify(auth="test_token")
+        self.spotify = Spotify(max_retry_after=30, auth="test_token")
 
     @patch.object(Spotify, "_get")
     def test_get_queue(self, mock_get):

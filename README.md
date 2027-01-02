@@ -44,7 +44,7 @@ To get started, [install spotipy](#installation), create a new account or log in
 
 ```python
 import spotipy
-from spotipy.oauth2 import SpotifyClientCredentials
+from spotipy import SpotifyClientCredentials
 
 sp = spotipy.Spotify(auth_manager=SpotifyClientCredentials(client_id="YOUR_APP_CLIENT_ID",
                                                            client_secret="YOUR_APP_CLIENT_SECRET"))
@@ -72,7 +72,7 @@ A redirect URI must be added to your application at [My Dashboard](https://devel
 
 ```python
 import spotipy
-from spotipy.oauth2 import SpotifyOAuth
+from spotipy import SpotifyOAuth
 
 sp = spotipy.Spotify(auth_manager=SpotifyOAuth(client_id="YOUR_APP_CLIENT_ID",
                                                client_secret="YOUR_APP_CLIENT_SECRET",
@@ -100,7 +100,7 @@ You can ask questions about Spotipy on
 Don’t forget to add the *Spotipy* tag, and any other relevant tags as well, before posting.
 
 If you have suggestions, bugs or other issues specific to this library,
-file them [here](https://github.com/plamere/spotipy/issues).
+file them [here](https://github.com/spotipy-dev/spotipy/issues).
 Or just send a pull request.
 
 ## Contributing
